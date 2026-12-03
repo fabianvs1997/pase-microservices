@@ -33,6 +33,8 @@
         <logstash-logback-encoder.version>8.1</logstash-logback-encoder.version>
         <jacoco.version>0.8.13</jacoco.version>
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
+        <!-- Vacío por defecto; JaCoCo lo rellena con su agente. Así @{argLine} funciona aunque se use -Djacoco.skip -->
+        <argLine/>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
     </properties>
@@ -147,6 +149,28 @@
                         <arg>-Amapstruct.defaultComponentModel=spring</arg>
                         <arg>-Amapstruct.unmappedTargetPolicy=ERROR</arg>
                     </compilerArgs>
+                </configuration>
+            </plugin>
+            <!-- Expone la ruta de cada dependencia como propiedad, p. ej. ${org.mockito:mockito-core:jar} -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Mockito se carga como agente Java al arrancar la JVM de tests, en vez de adjuntarse en caliente
+                 (el JDK 21+ avisa de que la carga dinámica de agentes dejará de estar permitida).
+                 @{argLine} conserva el agente de JaCoCo. -Xshare:off quita el aviso de CDS al ampliar el classpath de arranque. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
                 </configuration>
             </plugin>
             <plugin>

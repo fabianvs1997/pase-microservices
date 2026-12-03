@@ -59,7 +59,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ProblemDetail> handleDomain(DomainException ex, HttpServletRequest request) {
         HttpStatus status = STATUS_BY_EXCEPTION.getOrDefault(ex.getClass(), HttpStatus.UNPROCESSABLE_ENTITY);
-        log.warn("Business rule violated code={} status={} detail={}", ex.getCode(), status.value(), ex.getMessage());
+        log.warn("Regla de negocio incumplida code={} status={} detail={}", ex.getCode(), status.value(), ex.getMessage());
         return problem(status, ex.getCode(), ex.getMessage(), request);
     }
 
@@ -73,7 +73,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<ProblemDetail> handleOptimisticLock(ObjectOptimisticLockingFailureException ex,
                                                               HttpServletRequest request) {
-        log.warn("Concurrent modification detected: {}", ex.getMessage());
+        log.warn("Modificación concurrente detectada: {}", ex.getMessage());
         return problem(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION",
                 "The resource was modified by another request; reload it and try again", request);
     }
@@ -88,7 +88,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex,
                                                              HttpServletRequest request) {
-        log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+        log.warn("Violación de integridad de datos: {}", ex.getMostSpecificCause().getMessage());
         return problem(HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION",
                 "The request conflicts with existing data", request);
     }
@@ -133,7 +133,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
-        log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        log.error("Excepción no controlada en {} {}", request.getMethod(), request.getRequestURI(), ex);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
                 "An unexpected error occurred. Reference: " + MDC.get(TRACE_ID_KEY), request);
     }
@@ -196,7 +196,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     ? "HTTP_" + statusCode.value()
                     : HttpStatus.valueOf(statusCode.value()).name();
             enrich(problem, code, request instanceof ServletWebRequest swr ? originalUri(swr.getRequest()) : null);
-            log.warn("Request rejected status={} detail={}", statusCode.value(), problem.getDetail());
+            log.warn("Petición rechazada status={} detail={}", statusCode.value(), problem.getDetail());
         }
         return response == null ? ResponseEntity.status(statusCode).headers(headers).build() : response;
     }
