@@ -6,7 +6,7 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
 		<version>4.2.0</version>
-		<relativePath/> <!-- lookup parent from repository -->
+		<relativePath/> <!-- buscar el parent en el repositorio -->
 	</parent>
 	<groupId>com.pase</groupId>
 	<artifactId>driver-service</artifactId>
@@ -38,8 +38,8 @@
     </properties>
 
 	<dependencies>
-		 <!-- Web, persistence, validation -->
-        <!-- Boot 4 renamed spring-boot-starter-web to spring-boot-starter-webmvc -->
+		 <!-- Web, persistencia, validación -->
+        <!-- Boot 4 renombró spring-boot-starter-web a spring-boot-starter-webmvc -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -57,7 +57,7 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- Database -->
+        <!-- Base de datos -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -72,35 +72,35 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 
-        <!-- API documentation -->
-        <!-- springdoc 3.x is the Boot 4 line (2.8.x only supports Boot 3) -->
+        <!-- Documentación de la API -->
+        <!-- springdoc 3.x es la línea para Boot 4 (2.8.x solo soporta Boot 3) -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
         </dependency>
 
-        <!-- Mapping -->
+        <!-- Mapeo -->
         <dependency>
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
         </dependency>
 
-        <!-- Structured logging -->
+        <!-- Logging estructurado -->
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
             <version>${logstash-logback-encoder.version}</version>
         </dependency>
 
-        <!-- Test -->
+        <!-- Tests -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Boot 4 split test slices into modules: @DataJpaTest / @AutoConfigureTestDatabase live here -->
+        <!-- Boot 4 separó los test slices en módulos: @DataJpaTest / @AutoConfigureTestDatabase están aquí -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa-test</artifactId>
@@ -111,7 +111,7 @@
             <artifactId>spring-boot-testcontainers</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Testcontainers renamed its artifacts in 1.21+: junit-jupiter -> testcontainers-junit-jupiter,
+        <!-- Testcontainers renombró sus artefactos en 1.21+: junit-jupiter -> testcontainers-junit-jupiter,
              postgresql -> testcontainers-postgresql -->
         <dependency>
             <groupId>org.testcontainers</groupId>

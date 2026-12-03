@@ -2,7 +2,7 @@ spring:
   application:
     name: driver-service
   config:
-    # Lets `./mvnw spring-boot:run` pick up a local .env file (never committed).
+    # Permite que `./mvnw spring-boot:run` lea un archivo .env local (nunca se sube al repositorio).
     import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/drivers_db}
@@ -40,7 +40,7 @@ management:
 
 app:
   logging:
-    # JSON (structured, default) or PLAIN (human-readable)
+    # JSON (estructurado, por defecto) o PLAIN (legible para personas)
     format: ${LOG_FORMAT:JSON}
 
 springdoc:

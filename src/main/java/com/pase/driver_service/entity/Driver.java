@@ -11,6 +11,11 @@ import jakarta.persistence.Table;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Entidad JPA que representa a un conductor, mapeada a la tabla {@code drivers}.
+ *
+ * <p>La igualdad se basa en el {@code id}: dos instancias sin persistir nunca son iguales.
+ */
 @Entity
 @Table(name = "drivers")
 public class Driver {
@@ -28,44 +33,60 @@ public class Driver {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Constructor sin argumentos requerido por JPA. No usar directamente. */
     protected Driver() {
-        // for JPA
+        // requerido por JPA
     }
 
+    /**
+     * Crea un conductor nuevo, todavía sin {@code id} (se genera al persistirlo).
+     *
+     * @param name          nombre completo
+     * @param licenseNumber número de licencia, único en el sistema
+     * @param active        si el conductor está activo
+     */
     public Driver(String name, String licenseNumber, boolean active) {
         this.name = name;
         this.licenseNumber = licenseNumber;
         this.active = active;
     }
 
+    /** @return el identificador del conductor, o {@code null} si aún no se ha persistido */
     public UUID getId() {
         return id;
     }
 
+    /** @param id el identificador del conductor */
     public void setId(UUID id) {
         this.id = id;
     }
 
+    /** @return el nombre completo del conductor */
     public String getName() {
         return name;
     }
 
+    /** @param name el nombre completo del conductor */
     public void setName(String name) {
         this.name = name;
     }
 
+    /** @return el número de licencia */
     public String getLicenseNumber() {
         return licenseNumber;
     }
 
+    /** @param licenseNumber el número de licencia */
     public void setLicenseNumber(String licenseNumber) {
         this.licenseNumber = licenseNumber;
     }
 
+    /** @return {@code true} si el conductor está activo */
     public boolean isActive() {
         return active;
     }
 
+    /** @param active si el conductor está activo */
     public void setActive(boolean active) {
         this.active = active;
     }

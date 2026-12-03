@@ -7,15 +7,16 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * One real PostgreSQL 16 container shared by every test context that imports this class.
- * {@code @ServiceConnection} points the DataSource at it, so Flyway runs the real migrations.
+ * Un contenedor real de PostgreSQL 16 compartido por todos los contextos de test que importan esta clase.
+ * {@code @ServiceConnection} apunta el DataSource a él, así que Flyway ejecuta las migraciones reales.
  *
- * <p>Boot 4 / Testcontainers 1.21+: the container class moved to
- * {@code org.testcontainers.postgresql} and is no longer generic.
+ * <p>Boot 4 / Testcontainers 1.21+: la clase del contenedor se movió a
+ * {@code org.testcontainers.postgresql} y ya no es genérica.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresContainerConfig {
 
+    /** @return el contenedor de PostgreSQL; Spring lo arranca y lo detiene junto con el contexto */
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {

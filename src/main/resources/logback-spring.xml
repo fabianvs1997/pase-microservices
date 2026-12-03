@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Default: one JSON object per line on stdout (ready for ELK, Loki, CloudWatch...). Each line carries
-  timestamp, level, logger, thread, message, service and the request's traceId (from the MDC), plus any
-  structured key/values passed with StructuredArguments.kv(...).
+  Por defecto: un objeto JSON por línea en stdout (listo para ELK, Loki, CloudWatch...). Cada línea incluye
+  timestamp, level, logger, thread, message, service y el traceId de la petición (tomado del MDC), además de
+  cualquier par clave/valor estructurado pasado con StructuredArguments.kv(...).
 
-  Human-readable text instead: set LOG_FORMAT=PLAIN (handy for local development). Tests use plain text.
+  Para texto legible por personas: define LOG_FORMAT=PLAIN (útil en desarrollo local). Los tests usan texto plano.
 -->
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
@@ -45,7 +45,7 @@
         </root>
     </springProfile>
 
-    <!-- LOG_FORMAT selects the appender: JSON (default) -> JSON_CONSOLE, PLAIN -> PLAIN_CONSOLE. -->
+    <!-- LOG_FORMAT elige el appender: JSON (por defecto) -> JSON_CONSOLE, PLAIN -> PLAIN_CONSOLE. -->
     <springProfile name="!test">
         <root level="INFO">
             <appender-ref ref="${LOG_FORMAT}_CONSOLE"/>

@@ -16,6 +16,9 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * Tests de {@link DriverRepository} contra un PostgreSQL real con las migraciones de Flyway aplicadas.
+ */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(PostgresContainerConfig.class)
@@ -25,11 +28,13 @@ class DriverRepositoryTest {
     @Autowired
     private DriverRepository driverRepository;
 
+    /** Vacía la tabla antes de cada test para que no dependan entre sí. */
     @BeforeEach
     void cleanUp() {
         driverRepository.deleteAll();
     }
 
+    /** Al guardar se genera un UUID y los datos se leen igual que se guardaron. */
     @Test
     void savesDriverAndGeneratesUuid() {
         Driver saved = driverRepository.saveAndFlush(new Driver("Ana Pérez", "LIC-1001", true));
@@ -41,6 +46,7 @@ class DriverRepositoryTest {
                 .containsExactly("Ana Pérez", "LIC-1001", true);
     }
 
+    /** {@code findByActiveTrue} devuelve solo los conductores activos. */
     @Test
     void findByActiveTrueReturnsOnlyActiveDrivers() {
         driverRepository.save(new Driver("Active One", "LIC-2001", true));
@@ -54,6 +60,7 @@ class DriverRepositoryTest {
                 .containsExactlyInAnyOrder("LIC-2001", "LIC-2003");
     }
 
+    /** La restricción única de la base de datos impide repetir un número de licencia. */
     @Test
     void licenseNumberMustBeUnique() {
         driverRepository.saveAndFlush(new Driver("First", "LIC-3001", true));
@@ -62,6 +69,7 @@ class DriverRepositoryTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    /** {@code existsByLicenseNumberIgnoreCase} no distingue mayúsculas de minúsculas. */
     @Test
     void existsByLicenseNumberIgnoresCase() {
         driverRepository.saveAndFlush(new Driver("Case", "LIC-4001", true));
