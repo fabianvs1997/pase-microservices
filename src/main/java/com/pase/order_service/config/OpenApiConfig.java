@@ -1,0 +1,37 @@
+package com.pase.order_service.config;
+
+import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.info.Info;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Metadatos de OpenAPI. Swagger UI: {@code /swagger-ui.html}; especificación: {@code /v3/api-docs}.
+ *
+ * <p>Todas las operaciones requieren el esquema {@code bearerAuth}, que activa el botón Authorize de
+ * Swagger. El propio servicio valida el JWT (HS256, secreto compartido con auth-service).
+ */
+@Configuration
+@OpenAPIDefinition(
+        info = @Info(
+                title = "Servicio de órdenes",
+                version = "1.0.0",
+                description = """
+                        Crea y consulta órdenes de transporte, cambia su estado y les asigna un conductor de driver-service.
+
+                        **Cómo autenticarse:** obtén un token de auth-service (que firma con el mismo `JWT_SECRET`), copia el `accessToken` y pulsa **Authorize**.
+
+                        Los errores siguen RFC 9457 (`application/problem+json`) con un `code` estable."""),
+        security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
+@SecurityScheme(
+        name = OpenApiConfig.BEARER_AUTH,
+        type = SecuritySchemeType.HTTP,
+        scheme = "bearer",
+        bearerFormat = "JWT")
+public class OpenApiConfig {
+
+    /** Nombre del esquema de seguridad Bearer en la especificación OpenAPI. */
+    public static final String BEARER_AUTH = "bearerAuth";
+}
