@@ -43,7 +43,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     public static final String TRACE_ID_KEY = "traceId";
-    private static final String TYPE_PREFIX = "urn:problem-type:transport-orders:";
+    /** Prefijo del campo {@code type} de los ProblemDetail; le sigue el código en minúsculas y con guiones. */
+    public static final String TYPE_PREFIX = "urn:problem-type:transport-orders:";
 
     private static final Map<Class<? extends DomainException>, HttpStatus> STATUS_BY_EXCEPTION = Map.of(
             ResourceNotFoundException.class, HttpStatus.NOT_FOUND,

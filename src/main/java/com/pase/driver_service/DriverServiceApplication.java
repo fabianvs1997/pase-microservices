@@ -2,11 +2,15 @@ package com.pase.driver_service;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * Punto de entrada del microservicio de conductores ({@code driver-service}).
+ *
+ * <p>{@code @ConfigurationPropertiesScan} registra los records de configuración como {@code JwtProperties}.
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class DriverServiceApplication {
 
 	/**

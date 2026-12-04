@@ -47,6 +47,11 @@ app:
   logging:
     # JSON (estructurado, por defecto) o PLAIN (legible para personas)
     format: ${LOG_FORMAT:JSON}
+  jwt:
+    # MISMO secreto que el monolito (y después auth-service). En local va en .env (JWT_SECRET=...)
+    # o en la configuración de ejecución de IntelliJ. Nunca en git.
+    secret: ${JWT_SECRET:}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
 
 springdoc:
   swagger-ui:
