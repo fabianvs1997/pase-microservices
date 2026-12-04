@@ -23,7 +23,8 @@ import org.springframework.context.annotation.Configuration;
 
                         **Cómo autenticarse:** obtén un token de auth-service (que firma con el mismo `JWT_SECRET`), copia el `accessToken` y pulsa **Authorize**.
 
-                        Los errores siguen RFC 9457 (`application/problem+json`) con un `code` estable."""),
+                        Los errores siguen RFC 9457 (`application/problem+json`) con un `code` estable y un `traceId`
+                        que coincide con la cabecera `X-Request-Id` de la respuesta y con los logs del servidor."""),
         security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
 @SecurityScheme(
         name = OpenApiConfig.BEARER_AUTH,

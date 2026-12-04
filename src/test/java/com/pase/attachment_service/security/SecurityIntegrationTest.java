@@ -1,8 +1,11 @@
 package com.pase.attachment_service.security;
 
+import com.pase.attachment_service.client.OrderClient;
+import com.pase.attachment_service.client.OrderInfo;
 import com.pase.attachment_service.service.JwtService;
 import com.pase.attachment_service.support.PostgresContainerConfig;
 import com.pase.attachment_service.support.TestTokens;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,11 +13,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
 
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -23,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Contexto completo de la aplicación + PostgreSQL real: comprueba la cadena de seguridad de punta a punta.
- * Todavía no hay controladores, así que el endpoint protegido de referencia es {@code /actuator/info}.
+ * order-service está simulado: toda orden existe y no tiene adjuntos.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,10 +40,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class SecurityIntegrationTest {
 
-    private static final String PROTECTED = "/actuator/info";
+    private static final UUID ORDER_ID = UUID.randomUUID();
+    private static final String PROTECTED = "/api/v1/orders/" + ORDER_ID + "/attachments";
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private OrderClient orderClient;
+
+    @BeforeEach
+    void orderExists() {
+        when(orderClient.findById(any())).thenReturn(Optional.of(new OrderInfo(ORDER_ID, "CREATED", null)));
+    }
 
     /** Sin token, un endpoint protegido responde 401 en problem+json con {@code WWW-Authenticate: Bearer}. */
     @Test
@@ -46,6 +64,23 @@ class SecurityIntegrationTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.detail").value("Se requiere autenticación para acceder a este recurso"))
                 .andExpect(jsonPath("$.type").value("urn:problem-type:transport-orders:unauthorized"));
+    }
+
+    /** El 401 lleva como {@code traceId} el {@code X-Request-Id} que envió el cliente. */
+    @Test
+    void errorResponsesCarryTheCallersRequestIdAsTraceId() throws Exception {
+        mvc.perform(get(PROTECTED).header("X-Request-Id", "client-correlation-42"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Request-Id", "client-correlation-42"))
+                .andExpect(jsonPath("$.traceId").value("client-correlation-42"));
+    }
+
+    /** Un {@code X-Request-Id} inseguro se sustituye por un UUID generado. */
+    @Test
+    void unsafeRequestIdIsReplacedWithGeneratedOne() throws Exception {
+        mvc.perform(get(PROTECTED).header("X-Request-Id", "evil value; level=ERROR injected"))
+                .andExpect(header().string("X-Request-Id", matchesPattern("[0-9a-f-]{36}")))
+                .andExpect(jsonPath("$.traceId", matchesPattern("[0-9a-f-]{36}")));
     }
 
     /** Con un token válido de auth-service, el endpoint protegido responde 200. */
