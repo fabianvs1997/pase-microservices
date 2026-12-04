@@ -10,3 +10,6 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Instrucciones locales para asistentes de IA: no se versionan.
+CLAUDE.md
