@@ -1,0 +1,19 @@
+# Perfil dev: desarrollo local. Es el perfil por defecto si no se define SPRING_PROFILES_ACTIVE.
+# Las credenciales (DB_PASSWORD, JWT_SECRET) van en el .env local; ver .env.example.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/drivers_db}
+    username: ${DB_USER:postgres}
+
+app:
+  logging:
+    format: ${LOG_FORMAT:PLAIN}
+
+logging:
+  level:
+    com.pase.driver_service: DEBUG
+
+management:
+  endpoint:
+    health:
+      show-details: always

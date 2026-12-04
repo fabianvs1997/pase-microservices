@@ -1,0 +1,39 @@
+# Entorno local completo: PostgreSQL + driver-service.
+#   cp .env.example .env   (y rellena DB_PASSWORD y JWT_SECRET)
+#   ./mvnw package         (la imagen usa el jar de target/)
+#   docker compose up --build
+# Las variables se leen del .env de esta carpeta.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: drivers_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    ports:
+      # Puerto del host configurable; por defecto 5434 (5432 suele ser un PostgreSQL local y 5433 el de auth-service).
+      - "${DB_HOST_PORT:-5434}:5432"
+    volumes:
+      - drivers-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d drivers_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  driver-service:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/drivers_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+    ports:
+      - "8102:8102"
+
+volumes:
+  drivers-data:
