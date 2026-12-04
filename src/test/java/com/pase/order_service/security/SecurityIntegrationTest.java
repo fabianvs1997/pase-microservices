@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Duration;
 import java.time.Instant;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -23,7 +24,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Contexto completo de la aplicación + PostgreSQL real: comprueba la cadena de seguridad de punta a punta.
- * Todavía no hay controladores, así que el endpoint protegido de referencia es {@code /actuator/info}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class SecurityIntegrationTest {
 
-    private static final String PROTECTED = "/actuator/info";
+    private static final String PROTECTED = "/api/v1/orders";
 
     @Autowired
     private MockMvc mvc;
@@ -46,6 +46,23 @@ class SecurityIntegrationTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.detail").value("Se requiere autenticación para acceder a este recurso"))
                 .andExpect(jsonPath("$.type").value("urn:problem-type:transport-orders:unauthorized"));
+    }
+
+    /** El 401 lleva como {@code traceId} el {@code X-Request-Id} que envió el cliente. */
+    @Test
+    void errorResponsesCarryTheCallersRequestIdAsTraceId() throws Exception {
+        mvc.perform(get(PROTECTED).header("X-Request-Id", "client-correlation-42"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Request-Id", "client-correlation-42"))
+                .andExpect(jsonPath("$.traceId").value("client-correlation-42"));
+    }
+
+    /** Un {@code X-Request-Id} inseguro se sustituye por un UUID generado. */
+    @Test
+    void unsafeRequestIdIsReplacedWithGeneratedOne() throws Exception {
+        mvc.perform(get(PROTECTED).header("X-Request-Id", "evil value; level=ERROR injected"))
+                .andExpect(header().string("X-Request-Id", matchesPattern("[0-9a-f-]{36}")))
+                .andExpect(jsonPath("$.traceId", matchesPattern("[0-9a-f-]{36}")));
     }
 
     /** Con un token válido de auth-service, el endpoint protegido responde 200. */
