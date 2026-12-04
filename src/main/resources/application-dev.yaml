@@ -2,7 +2,9 @@
 # Las credenciales (DB_PASSWORD, JWT_SECRET) van en el .env local; ver .env.example.
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/orders_db}
+    # Por defecto, el PostgreSQL de docker compose (`docker compose up -d postgres`), publicado en el 5435:
+    # el 5432 suele estar ocupado por un PostgreSQL local o por el de auth-service.
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/orders_db}
     username: ${DB_USER:postgres}
 
 app:
