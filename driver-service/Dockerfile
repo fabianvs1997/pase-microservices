@@ -1,9 +1,22 @@
-# Imagen de ejecución a partir del jar ya compilado. Antes de construirla:
-#   ./mvnw package        (o ./mvnw verify, que además pasa los tests)
+# syntax=docker/dockerfile:1
+
+# ---- Compilación ----
+# Imagen oficial de Maven (no ./mvnw: en Windows el script puede llegar con CRLF y fallar en Linux).
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /workspace
+COPY pom.xml .
+COPY src ./src
+# La caché de BuildKit conserva ~/.m2 entre builds y la comparten los 4 servicios (mismo id): las
+# dependencias se descargan una sola vez. Sin ella, cada build descargaba todo y tardaba más de 10 minutos.
+# Los tests no se compilan ni se ejecutan aquí: necesitan Docker (Testcontainers) y se corren con ./mvnw verify.
+RUN --mount=type=cache,id=maven-repo,target=/root/.m2 \
+    mvn -B -q package -Dmaven.test.skip=true -Djacoco.skip=true
+
+# ---- Ejecución ----
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-COPY target/driver-service-*.jar app.jar
+COPY --from=build /workspace/target/driver-service-*.jar app.jar
 USER app
 
 # Perfil por defecto de la imagen: prod. docker compose (local) lo cambia a dev.

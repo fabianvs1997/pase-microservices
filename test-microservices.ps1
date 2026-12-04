@@ -4,8 +4,8 @@
     auth-service (8101), driver-service (8102), order-service (8103) y attachment-service (8104).
 
 .DESCRIPTION
-    1. (Opcional, -Up) compila los jar y levanta el docker-compose.yml de la raiz
-       (4 bases de datos + 4 servicios, en orden de dependencias).
+    1. (Opcional, -Up) construye las imagenes (cada una compila su servicio) y levanta el
+       docker-compose.yml de la raiz (4 bases de datos + 4 servicios, en orden de dependencias).
     2. Espera a que /actuator/health de cada servicio responda 200.
     3. Recorre el flujo completo: registro/login -> conductor -> orden -> asignacion -> cambio de estado
        -> subida, listado y descarga de un adjunto, incluyendo casos de error (401, 400, 404, 409...).
@@ -15,14 +15,13 @@
 
 .EXAMPLE
     .\test-microservices.ps1            # solo prueba (los contenedores ya estan arriba)
-    .\test-microservices.ps1 -Up        # compila, levanta todo y prueba
+    .\test-microservices.ps1 -Up        # construye, levanta todo y prueba
     .\test-microservices.ps1 -Up -Down  # igual, y al final baja los contenedores
 #>
 [CmdletBinding()]
 param(
-    [switch]$Up,                       # compilar + docker compose up -d --build
+    [switch]$Up,                       # docker compose up -d --build
     [switch]$Down,                     # docker compose down al terminar
-    [switch]$SkipBuild,                # con -Up, no ejecutar mvnw package
     [int]$HealthTimeoutSec = 180,
     [string]$AuthUrl       = "http://localhost:8101",
     [string]$DriverUrl     = "http://localhost:8102",
@@ -42,10 +41,10 @@ if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) {
 
 # Orden de arranque: order necesita driver (8102) y attachment necesita order (8103) en el host.
 $Services = @(
-    @{ Name = "driver-service";     Url = $DriverUrl;     JarInTarget = $true  },
-    @{ Name = "order-service";      Url = $OrderUrl;      JarInTarget = $true  },
-    @{ Name = "auth-service";       Url = $AuthUrl;       JarInTarget = $false },  # compila dentro del Dockerfile
-    @{ Name = "attachment-service"; Url = $AttachmentUrl; JarInTarget = $true  }
+    @{ Name = "driver-service";     Url = $DriverUrl     },
+    @{ Name = "order-service";      Url = $OrderUrl      },
+    @{ Name = "auth-service";       Url = $AuthUrl       },
+    @{ Name = "attachment-service"; Url = $AttachmentUrl }
 )
 
 # ------------------------------------------------------------------ utilidades
@@ -135,17 +134,8 @@ if ($Up) {
         Write-Host "Falta .env en la raiz (copia .env.example y rellenalo)." -ForegroundColor Red
         exit 2
     }
-    if (-not $SkipBuild) {
-        foreach ($svc in $Services | Where-Object { $_.JarInTarget }) {
-            Push-Location (Join-Path $Root $svc.Name)
-            try {
-                Write-Host ("> " + $svc.Name + ": mvnw package -DskipTests")
-                Invoke-Native { & .\mvnw.cmd -q -B package -DskipTests }
-                if ($LASTEXITCODE -ne 0) { throw ("Fallo la compilacion de " + $svc.Name) }
-            } finally { Pop-Location }
-        }
-    }
-    # docker-compose.yml de la raiz: levanta las 4 bases y los 4 servicios en orden de dependencias.
+    # docker-compose.yml de la raiz: compila cada servicio dentro de su imagen y levanta las 4 bases y los
+    # 4 servicios en orden de dependencias.
     Push-Location $Root
     try {
         Write-Host "> docker compose up -d --build"

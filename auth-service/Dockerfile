@@ -1,14 +1,18 @@
 # syntax=docker/dockerfile:1
 
-# ---- Build stage ----
+# ---- Compilación ----
+# Imagen oficial de Maven (no ./mvnw: en Windows el script puede llegar con CRLF y fallar en Linux).
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+# La caché de BuildKit conserva ~/.m2 entre builds y la comparten los 4 servicios (mismo id): las
+# dependencias se descargan una sola vez. Sin ella, cada build descargaba todo y tardaba más de 10 minutos.
+# Los tests no se compilan ni se ejecutan aquí: necesitan Docker (Testcontainers) y se corren con ./mvnw verify.
+RUN --mount=type=cache,id=maven-repo,target=/root/.m2 \
+    mvn -B -q package -Dmaven.test.skip=true -Djacoco.skip=true
 
-# ---- Runtime stage ----
+# ---- Ejecución ----
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app app \
