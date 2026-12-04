@@ -2,6 +2,7 @@ package com.pase.driver_service.controller;
 
 import com.pase.driver_service.dto.DriverCreateRequest;
 import com.pase.driver_service.dto.DriverResponse;
+import com.pase.driver_service.dto.DriverUpdateRequest;
 import com.pase.driver_service.dto.PageResponse;
 import com.pase.driver_service.service.DriverService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -74,16 +75,36 @@ public class DriverController {
 
 
     /**
-     * Returns one driver, active or not. Exists for order-service: when assigning an
-     * order it fetches the driver here and rejects inactive ones itself with 409.
+     * Devuelve un conductor, activo o no. Existe para order-service: al asignar un pedido consulta aquí
+     * al conductor y es él quien rechaza a los inactivos con 409.
+     *
+     * @param id identificador del conductor
+     * @return el conductor
      */
-    @Operation(summary = "Get a driver by id")
-    @ApiResponse(responseCode = "200", description = "Driver found")
-    @ApiResponse(responseCode = "404", description = "Driver not found", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @Operation(summary = "Obtener un conductor por id", description = "Devuelve el conductor esté activo o no.")
+    @ApiResponse(responseCode = "200", description = "Conductor encontrado")
+    @ApiResponse(responseCode = "400", description = "El id no es un UUID válido", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "El conductor no existe", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}")
     public DriverResponse getById(@PathVariable UUID id) {
         return driverService.getDriverById(id);
     }
 
-
+    /**
+     * Modifica el nombre y/o el estado de un conductor. Con {@code "active": false} se desactiva y deja de
+     * aparecer en el listado de disponibles.
+     *
+     * @param id      identificador del conductor
+     * @param request campos a cambiar, validados con {@code @Valid}
+     * @return el conductor actualizado
+     */
+    @Operation(summary = "Modificar un conductor", description = "Solo se cambian los campos enviados (name, active). El número de licencia no se puede modificar.")
+    @ApiResponse(responseCode = "200", description = "Conductor actualizado")
+    @ApiResponse(responseCode = "400", description = "Error de validación", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "El conductor no existe", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Otra petición modificó el conductor a la vez", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @PatchMapping("/{id}")
+    public DriverResponse update(@PathVariable UUID id, @Valid @RequestBody DriverUpdateRequest request) {
+        return driverService.updateDriver(id, request);
+    }
 }

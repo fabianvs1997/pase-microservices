@@ -8,7 +8,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
@@ -27,6 +29,9 @@ class DriverRepositoryTest {
 
     @Autowired
     private DriverRepository driverRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     /** Vacía la tabla antes de cada test para que no dependan entre sí. */
     @BeforeEach
@@ -76,5 +81,21 @@ class DriverRepositoryTest {
 
         assertThat(driverRepository.existsByLicenseNumberIgnoreCase("lic-4001")).isTrue();
         assertThat(driverRepository.existsByLicenseNumberIgnoreCase("LIC-9999")).isFalse();
+    }
+
+    /** Una actualización hecha sobre una copia con versión antigua falla en lugar de pisar la última. */
+    @Test
+    void staleUpdateIsRejectedByOptimisticLock() {
+        Driver saved = driverRepository.saveAndFlush(new Driver("Versioned", "LIC-5001", true));
+        entityManager.detach(saved);
+
+        Driver current = driverRepository.findById(saved.getId()).orElseThrow();
+        current.setActive(false);
+        driverRepository.saveAndFlush(current);
+        assertThat(current.getVersion()).isEqualTo(1);
+
+        saved.setName("Stale");
+        assertThatThrownBy(() -> driverRepository.saveAndFlush(saved))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 }

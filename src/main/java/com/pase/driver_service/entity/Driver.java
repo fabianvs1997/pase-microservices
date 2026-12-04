@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -14,7 +15,9 @@ import java.util.UUID;
 /**
  * Entidad JPA que representa a un conductor, mapeada a la tabla {@code drivers}.
  *
- * <p>La igualdad se basa en el {@code id}: dos instancias sin persistir nunca son iguales.
+ * <p>La igualdad se basa en el {@code id}: dos instancias sin persistir nunca son iguales. El campo
+ * {@code version} activa el bloqueo optimista: si dos peticiones modifican el mismo conductor a la vez,
+ * la segunda falla con 409 en lugar de sobrescribir a la primera.
  */
 @Entity
 @Table(name = "drivers")
@@ -32,6 +35,10 @@ public class Driver {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     /** Constructor sin argumentos requerido por JPA. No usar directamente. */
     protected Driver() {
@@ -89,6 +96,11 @@ public class Driver {
     /** @param active si el conductor está activo */
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    /** @return la versión de la fila, que Hibernate incrementa en cada actualización */
+    public long getVersion() {
+        return version;
     }
 
     @Override

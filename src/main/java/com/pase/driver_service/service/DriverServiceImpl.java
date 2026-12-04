@@ -2,6 +2,7 @@ package com.pase.driver_service.service;
 
 import com.pase.driver_service.dto.DriverCreateRequest;
 import com.pase.driver_service.dto.DriverResponse;
+import com.pase.driver_service.dto.DriverUpdateRequest;
 import com.pase.driver_service.dto.PageResponse;
 import com.pase.driver_service.entity.Driver;
 import com.pase.driver_service.exception.DuplicateResourceException;
@@ -74,5 +75,22 @@ public class DriverServiceImpl implements DriverService {
         return driverRepository.findById(id)
                 .map(driverMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver", id));
+    }
+
+    @Override
+    @Transactional
+    public DriverResponse updateDriver(UUID id, DriverUpdateRequest request) {
+        Driver driver = driverRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Driver", id));
+        if (request.name() != null) {
+            driver.setName(request.name().trim());
+        }
+        if (request.active() != null) {
+            driver.setActive(request.active());
+        }
+        // saveAndFlush para que un conflicto de versión (@Version) salte aquí y se responda 409.
+        Driver saved = driverRepository.saveAndFlush(driver);
+        log.info("Conductor actualizado driverId={} active={}", saved.getId(), saved.isActive());
+        return driverMapper.toResponse(saved);
     }
 }

@@ -2,9 +2,11 @@ package com.pase.driver_service.service;
 
 import com.pase.driver_service.dto.DriverCreateRequest;
 import com.pase.driver_service.dto.DriverResponse;
+import com.pase.driver_service.dto.DriverUpdateRequest;
 import com.pase.driver_service.dto.PageResponse;
 import com.pase.driver_service.entity.Driver;
 import com.pase.driver_service.exception.DuplicateResourceException;
+import com.pase.driver_service.exception.ResourceNotFoundException;
 import com.pase.driver_service.mapper.DriverMapper;
 import com.pase.driver_service.repository.DriverRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,6 +114,66 @@ class DriverServiceImplTest {
         assertThat(page.totalElements()).isEqualTo(1);
         assertThat(page.page()).isZero();
         assertThat(page.size()).isEqualTo(20);
+    }
+
+    /** Un conductor existente se devuelve aunque esté inactivo. */
+    @Test
+    void getDriverByIdReturnsInactiveDriverToo() {
+        Driver inactive = withId(new Driver("Luis", "LIC-30001", false));
+        when(driverRepository.findById(inactive.getId())).thenReturn(Optional.of(inactive));
+
+        DriverResponse response = service.getDriverById(inactive.getId());
+
+        assertThat(response.id()).isEqualTo(inactive.getId());
+        assertThat(response.active()).isFalse();
+    }
+
+    /** Un id inexistente lanza {@link ResourceNotFoundException}. */
+    @Test
+    void getDriverByIdThrowsWhenMissing() {
+        UUID id = UUID.randomUUID();
+        when(driverRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getDriverById(id))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining(id.toString());
+    }
+
+    /** Solo se cambia lo enviado: aquí el estado, y el nombre se mantiene. */
+    @Test
+    void updateDriverChangesOnlyProvidedFields() {
+        Driver driver = withId(new Driver("Luis", "LIC-30002", true));
+        when(driverRepository.findById(driver.getId())).thenReturn(Optional.of(driver));
+        when(driverRepository.saveAndFlush(driver)).thenReturn(driver);
+
+        DriverResponse response = service.updateDriver(driver.getId(), new DriverUpdateRequest(null, false));
+
+        assertThat(response.active()).isFalse();
+        assertThat(response.name()).isEqualTo("Luis");
+    }
+
+    /** El nombre nuevo se guarda recortado. */
+    @Test
+    void updateDriverTrimsName() {
+        Driver driver = withId(new Driver("Luis", "LIC-30003", true));
+        when(driverRepository.findById(driver.getId())).thenReturn(Optional.of(driver));
+        when(driverRepository.saveAndFlush(driver)).thenReturn(driver);
+
+        DriverResponse response = service.updateDriver(driver.getId(), new DriverUpdateRequest("  Luis Pérez ", null));
+
+        assertThat(response.name()).isEqualTo("Luis Pérez");
+        assertThat(response.active()).isTrue();
+    }
+
+    /** Modificar un conductor inexistente lanza {@link ResourceNotFoundException} y no guarda nada. */
+    @Test
+    void updateDriverThrowsWhenMissing() {
+        UUID id = UUID.randomUUID();
+        when(driverRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateDriver(id, new DriverUpdateRequest(null, false)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(driverRepository, never()).saveAndFlush(any());
     }
 
     /** Simula el {@code id} que asignaría la base de datos al guardar. */
