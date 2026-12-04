@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: auth-service
+  config:
+    # Permite que `./mvnw spring-boot:run` lea un archivo .env local (nunca se sube al repositorio).
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
+    username: ${DB_USER:postgres}
+    # Sin valor por defecto: va en .env o en la run config de IntelliJ.
+    password: ${DB_PASSWORD:12345678@}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  web:
+    # Idioma fijo en español para los mensajes de Bean Validation.
+    locale: es
+    locale-resolver: fixed
+
+server:
+  port: ${SERVER_PORT:8101}
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  logging:
+    # JSON (estructurado, por defecto) o PLAIN (legible para personas)
+    format: ${LOG_FORMAT:JSON}
+  jwt:
+    # MISMO JWT_SECRET (y mismo valor) que driver-service y el resto: HS256, mínimo 32 caracteres.
+    # Sin valor por defecto a propósito: si falta, el servicio no arranca. Va en .env o en la run config
+    # de IntelliJ, nunca en git. Si cambia, hay que reiniciar TODOS los servicios.
+    secret: ${JWT_SECRET}
+    # 1 hora
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
