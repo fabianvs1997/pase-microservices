@@ -1,0 +1,12 @@
+# Secretos: se copian desde .env.example y nunca se suben.
+.env
+
+# Artefactos de compilación de cada servicio.
+**/target/
+
+# IDE y sistema operativo.
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

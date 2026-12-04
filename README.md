@@ -1,0 +1,257 @@
+# API de gestión de órdenes de transporte: microservicios
+
+Solución al examen técnico de Desarrollador Backend (Java / Spring Boot), proyecto PASE.
+
+La API gestiona **órdenes de transporte**, **conductores**, la **asignación** de un conductor a una orden y los
+**archivos adjuntos** (PDF e imágenes) de esa asignación. Está dividida en 4 microservicios, cada uno con su
+propia base de datos PostgreSQL, y se levanta completa con Docker Compose.
+
+**Stack:** Java 21 · Spring Boot 4.2 · Spring Security + JWT (HS256) · Spring Data JPA · PostgreSQL 16 · Flyway ·
+MapStruct · springdoc-openapi (Swagger) · Resilience4j · JUnit 5 + Mockito + Testcontainers · Docker.
+
+---
+
+## Arquitectura
+
+```
+                         Cliente (Authorization: Bearer <JWT>)
+          ┌──────────────────┬───────────┴────────┬─────────────────────┐
+          ▼                  ▼                    ▼                     ▼
+   ┌─────────────┐   ┌───────────────┐    ┌───────────────┐    ┌────────────────────┐
+   │ auth-service│   │ driver-service│◄───│ order-service │◄───│ attachment-service │
+   │    :8101    │   │     :8102     │HTTP│     :8103     │HTTP│       :8104        │
+   └──────┬──────┘   └───────┬───────┘    └───────┬───────┘    └─────────┬──────────┘
+          ▼                  ▼                    ▼                      ▼
+      auth_db            drivers_db           orders_db              attach_db
+```
+
+| Servicio | Puerto | Responsabilidad | Base de datos (puerto en el host) |
+|---|---|---|---|
+| [auth-service](auth-service) | 8101 | Registro, login y emisión de JWT | `auth_db` (5432) |
+| [driver-service](driver-service) | 8102 | Alta, consulta y listado de conductores activos | `drivers_db` (5434) |
+| [order-service](order-service) | 8103 | Órdenes, máquina de estados, filtros y asignación de conductor | `orders_db` (5435) |
+| [attachment-service](attachment-service) | 8104 | Subida, listado y descarga de PDF e imágenes de una asignación | `attach_db` (5436) |
+
+Cada carpeta tiene su propio README con el detalle del servicio.
+
+### Decisiones de diseño
+
+- **Una base de datos por servicio** (*database per service*). Ningún servicio lee las tablas de otro: si necesita
+  datos ajenos, los pide por HTTP. Así cada servicio puede cambiar su esquema, desplegarse y escalar por separado.
+- **JWT compartido.** auth-service firma el token con un secreto HS256. Los otros tres lo validan con el mismo
+  secreto, sin llamar a auth-service en cada petición. Cuando un servicio llama a otro, reenvía el mismo
+  `Authorization`.
+- **Comunicación síncrona y resiliente.** order-service consulta a driver-service y attachment-service consulta a
+  order-service. Cada llamada tiene un timeout de 2 s, un reintento ante fallos transitorios y un *circuit
+  breaker*. Si el otro servicio no responde, la API devuelve **503** y nunca un 500.
+- **Sin claves foráneas entre servicios.** La orden guarda `driverId` y una copia de `driverName` en el momento
+  de la asignación, para poder consultarse sin llamar a driver-service.
+- **Concurrencia.** `Order` y `Driver` usan bloqueo optimista (`@Version`). Si dos peticiones modifican la misma
+  fila a la vez, la segunda recibe **409 `CONCURRENT_MODIFICATION`** en lugar de sobrescribir a la primera.
+- **Errores homogéneos.** Cada servicio tiene un `@RestControllerAdvice` que responde en formato
+  `application/problem+json` (RFC 9457), con un `code` de negocio y el `traceId` de la petición.
+- **Logging estructurado.** Logs en JSON (configurados en `logback-spring.xml`) con el `traceId` de la petición;
+  con `LOG_FORMAT=PLAIN` (por defecto en el perfil `dev`) se escriben en texto legible.
+
+---
+
+## Cómo ejecutarlo
+
+### Requisitos
+
+- Docker Desktop (o Docker Engine con el plugin Compose)
+- JDK 21, solo para compilar los jar de driver, order y attachment (auth se compila dentro de su Dockerfile)
+
+### 1. Configurar las variables
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edita `.env` y rellena:
+
+- `DB_PASSWORD`: contraseña de las 4 bases PostgreSQL.
+- `JWT_SECRET`: secreto compartido para firmar los tokens; **mínimo 32 caracteres**.
+
+### 2. Compilar los jar
+
+```powershell
+cd driver-service; .\mvnw.cmd package -DskipTests; cd ..
+cd order-service; .\mvnw.cmd package -DskipTests; cd ..
+cd attachment-service; .\mvnw.cmd package -DskipTests; cd ..
+```
+
+En Linux o macOS, usa `./mvnw` en lugar de `.\mvnw.cmd`.
+
+### 3. Levantar todo
+
+```powershell
+docker compose up -d --build
+```
+
+Compose arranca primero las 4 bases y espera a que estén sanas; después arranca los servicios en orden de
+dependencia: auth y driver primero, luego order y por último attachment. Comprueba el estado con
+`docker compose ps`.
+
+### Prueba de humo automática (opcional)
+
+[test-microservices.ps1](test-microservices.ps1) recorre el flujo completo y los casos de error contra los
+contenedores y al final imprime un resumen:
+
+```powershell
+.\test-microservices.ps1            # con los contenedores ya levantados
+.\test-microservices.ps1 -Up        # compila, levanta todo y prueba
+.\test-microservices.ps1 -Up -Down  # igual, y al final baja los contenedores
+```
+
+### Detener
+
+```powershell
+docker compose down       # conserva los datos
+docker compose down -v    # borra también los volúmenes (bases y archivos subidos)
+```
+
+---
+
+## Documentación de la API (Swagger)
+
+| Servicio | Swagger UI |
+|---|---|
+| auth-service | <http://localhost:8101/swagger-ui.html> |
+| driver-service | <http://localhost:8102/swagger-ui.html> |
+| order-service | <http://localhost:8103/swagger-ui.html> |
+| attachment-service | <http://localhost:8104/swagger-ui.html> |
+
+Para probar desde Swagger, obtén un token en auth-service y pégalo en el botón **Authorize** de cada servicio.
+
+---
+
+## Flujo de uso
+
+```
+Login (JWT) ─► Crear conductor ─► Crear orden (CREATED) ─► Asignar conductor ─► Adjuntar PDF / imagen ─► Cambiar estado
+```
+
+Ejemplos con `curl` (PowerShell: usa `curl.exe`).
+
+**1. Registrarse y obtener el token**
+
+```bash
+curl -X POST http://localhost:8101/api/v1/auth/register -H "Content-Type: application/json" \
+  -d '{"email":"dispatcher@example.com","password":"S3cure-Passw0rd"}'
+
+curl -X POST http://localhost:8101/api/v1/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"dispatcher@example.com","password":"S3cure-Passw0rd"}'
+# → { "accessToken": "eyJ...", "tokenType": "Bearer", "expiresIn": ... }
+```
+
+En los siguientes ejemplos, `$TOKEN` es el `accessToken` recibido.
+
+**2. Crear un conductor y listar los activos**
+
+```bash
+curl -X POST http://localhost:8102/api/v1/drivers -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"name":"Carlos Gómez","licenseNumber":"LIC-123456"}'
+
+curl http://localhost:8102/api/v1/drivers -H "Authorization: Bearer $TOKEN"
+```
+
+**3. Crear una orden, consultarla y listar con filtros**
+
+```bash
+curl -X POST http://localhost:8103/api/v1/orders -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"origin":"CDMX","destination":"Puebla"}'
+
+curl http://localhost:8103/api/v1/orders/{orderId} -H "Authorization: Bearer $TOKEN"
+
+curl "http://localhost:8103/api/v1/orders?status=CREATED&origin=cdmx&from=2026-12-01T00:00:00Z" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Filtros: `status` (exacto), `origin` y `destination` (contiene, sin distinguir mayúsculas), `from` y `to` (rango
+de `createdAt` en ISO-8601). Resultado paginado con `page` y `size`.
+
+**4. Asignar el conductor**
+
+```bash
+curl -X POST http://localhost:8103/api/v1/orders/{orderId}/assign -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"driverId":"{driverId}"}'
+```
+
+Solo se asigna si la orden está en `CREATED` y el conductor está activo.
+
+**5. Adjuntar un PDF y una imagen**
+
+```bash
+curl -X POST "http://localhost:8104/api/v1/orders/{orderId}/attachments?kind=DOCUMENT" \
+  -H "Authorization: Bearer $TOKEN" -F "file=@guia.pdf"
+
+curl -X POST "http://localhost:8104/api/v1/orders/{orderId}/attachments?kind=IMAGE" \
+  -H "Authorization: Bearer $TOKEN" -F "file=@evidencia.jpg"
+```
+
+`kind=DOCUMENT` admite PDF y `kind=IMAGE` admite PNG o JPEG, hasta 5 MB. Se comprueba el contenido real del
+archivo (*magic bytes*), no solo su extensión. La orden debe tener un conductor asignado.
+
+**6. Cambiar el estado**
+
+```bash
+curl -X PATCH http://localhost:8103/api/v1/orders/{orderId}/status -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"status":"IN_TRANSIT"}'
+```
+
+### Máquina de estados de la orden
+
+```
+CREATED ──► IN_TRANSIT ──► DELIVERED
+   │             │
+   └──► CANCELLED ◄┘
+```
+
+`DELIVERED` y `CANCELLED` son terminales. Cualquier otra transición responde **409 `INVALID_STATUS_TRANSITION`**.
+
+### Reglas de negocio y errores
+
+| Operación | Regla | Error si no se cumple |
+|---|---|---|
+| Cualquier endpoint de negocio | Token válido | 401 |
+| Crear orden o conductor | Campos válidos (`@Valid`) | 400 con el detalle por campo |
+| Asignar conductor | La orden existe y está en `CREATED` | 404 `ORDER_NOT_FOUND` / 409 `ORDER_NOT_ASSIGNABLE` |
+| Asignar conductor | El conductor existe y está activo | 404 `DRIVER_NOT_FOUND` / 409 `DRIVER_NOT_AVAILABLE` |
+| Asignar conductor | driver-service responde | 503 `DRIVER_SERVICE_UNAVAILABLE` |
+| Adjuntar archivo | La orden tiene conductor | 409 `ORDER_NOT_ASSIGNED` |
+| Adjuntar archivo | Tipo y contenido válidos, máximo 5 MB | 400 `INVALID_FILE` |
+| Cambiar estado | Transición permitida | 409 `INVALID_STATUS_TRANSITION` |
+
+---
+
+## Pruebas
+
+Cada servicio tiene pruebas unitarias (JUnit 5 + Mockito) de servicios, mappers, controladores (`@WebMvcTest`),
+seguridad y clientes HTTP, además de pruebas de integración con PostgreSQL real mediante Testcontainers.
+
+```powershell
+cd order-service; .\mvnw.cmd test
+```
+
+Las pruebas de integración necesitan Docker en ejecución.
+
+---
+
+## Estructura del repositorio
+
+```
+.
+├── auth-service/          # registro, login y JWT
+├── driver-service/        # conductores
+├── order-service/         # órdenes, estados y asignación
+├── attachment-service/    # PDF e imágenes de la asignación
+├── docker-compose.yml     # entorno completo: 4 bases + 4 servicios
+├── .env.example           # plantilla de variables (copiar a .env)
+└── test-microservices.ps1 # prueba de humo end-to-end
+```
+
+Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,
+`mapper`, `exception`, `security` y `config`.
+
+El historial de Git de cada servicio se conservó al reunirlos en este repositorio.

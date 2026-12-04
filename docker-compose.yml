@@ -1,0 +1,157 @@
+# Entorno local completo: los 4 microservicios + una base PostgreSQL para cada uno.
+#
+#   cp .env.example .env        (y rellena DB_PASSWORD y JWT_SECRET)
+#   Compila los jar que copian driver, order y attachment (auth compila dentro de su Dockerfile):
+#     cd driver-service; .\mvnw.cmd package -DskipTests; cd ..
+#     cd order-service; .\mvnw.cmd package -DskipTests; cd ..
+#     cd attachment-service; .\mvnw.cmd package -DskipTests; cd ..
+#   docker compose up -d --build
+#
+# Los servicios se hablan por la red interna de compose usando el nombre del servicio
+# (http://driver-service:8102, http://order-service:8103): ya no hace falta host.docker.internal.
+#
+# Antes de usarlo, baja los compose individuales de cada carpeta: publican los mismos puertos.
+
+x-postgres-healthcheck: &pg-healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+x-db-env: &db-env
+  POSTGRES_USER: ${DB_USER:-postgres}
+  POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+
+services:
+  # ---------------------------------------------------------------- bases de datos
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      <<: *db-env
+      POSTGRES_DB: auth_db
+    ports:
+      - "${AUTH_DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *pg-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d auth_db"]
+
+  drivers-db:
+    image: postgres:16-alpine
+    environment:
+      <<: *db-env
+      POSTGRES_DB: drivers_db
+    ports:
+      - "${DRIVERS_DB_HOST_PORT:-5434}:5432"
+    volumes:
+      - drivers-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *pg-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d drivers_db"]
+
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      <<: *db-env
+      POSTGRES_DB: orders_db
+    ports:
+      - "${ORDERS_DB_HOST_PORT:-5435}:5432"
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *pg-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d orders_db"]
+
+  attach-db:
+    image: postgres:16-alpine
+    environment:
+      <<: *db-env
+      POSTGRES_DB: attach_db
+    ports:
+      - "${ATTACH_DB_HOST_PORT:-5436}:5432"
+    volumes:
+      - attachments-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *pg-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d attach_db"]
+
+  # ---------------------------------------------------------------- microservicios
+  auth-service:
+    build: ./auth-service
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://auth-db:5432/auth_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      LOG_FORMAT: ${LOG_FORMAT:-JSON}
+    ports:
+      - "8101:8101"
+    healthcheck:
+      # Esta imagen (eclipse-temurin:21-jre, Ubuntu) no define HEALTHCHECK propio; trae curl.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8101/actuator/health/liveness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  driver-service:
+    build: ./driver-service
+    depends_on:
+      drivers-db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://drivers-db:5432/drivers_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+    ports:
+      - "8102:8102"
+    # Healthcheck: el HEALTHCHECK del Dockerfile (wget /actuator/health/liveness).
+
+  order-service:
+    build: ./order-service
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      driver-service:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://orders-db:5432/orders_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      DRIVER_SERVICE_URL: http://driver-service:8102
+    ports:
+      - "8103:8103"
+
+  attachment-service:
+    build: ./attachment-service
+    depends_on:
+      attach-db:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://attach-db:5432/attach_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      ORDER_SERVICE_URL: http://order-service:8103
+      LOG_FORMAT: ${LOG_FORMAT:-JSON}
+    volumes:
+      # Los archivos subidos sobreviven a reinicios y a reconstrucciones de la imagen.
+      - attachments-files:/app/uploads
+    ports:
+      - "8104:8104"
+
+volumes:
+  auth-data:
+  drivers-data:
+  orders-data:
+  attachments-data:
+  attachments-files:
