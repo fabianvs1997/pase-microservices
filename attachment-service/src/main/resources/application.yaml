@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: attachment-service
+  config:
+    # Permite que `./mvnw spring-boot:run` lea un archivo .env local (nunca se sube al repositorio).
+    import: optional:file:.env[.properties]
+  datasource:
+    # Por defecto, el PostgreSQL de docker compose (`docker compose up -d postgres`), publicado en el 5436
+    # (5432 auth-service, 5434 driver-service, 5435 order-service). La contraseña llega siempre del entorno.
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/attach_db}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      # Límite de 5 MB por archivo (5.242.880 bytes). Más que eso es 400 INVALID_FILE (GlobalExceptionHandler).
+      max-file-size: 5MB
+      # La petición lleva además la parte "kind" y las cabeceras multipart: con 5MB aquí, un archivo de
+      # exactamente 5 MB se rechazaría. El límite del archivo lo marca max-file-size.
+      max-request-size: 6MB
+  web:
+    # Idioma fijo en español para los mensajes de Bean Validation.
+    locale: es
+    locale-resolver: fixed
+
+server:
+  port: ${SERVER_PORT:8104}
+  tomcat:
+    # Cuando un archivo supera max-file-size, Tomcat deja de leer la petición y, si queda más cuerpo sin leer
+    # que este valor, corta la conexión en lugar de enviar el 400. Con el valor por defecto (2MB) el cliente
+    # recibiría un error de conexión; 6MB cubre cualquier petición dentro de max-request-size.
+    max-swallow-size: 6MB
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  logging:
+    # JSON (estructurado, por defecto) o PLAIN (legible para personas)
+    format: ${LOG_FORMAT:JSON}
+  jwt:
+    # MISMO JWT_SECRET (y mismo valor) que auth, driver y order-service: HS256, mínimo 32 caracteres.
+    # Va en .env o en la run config de IntelliJ, nunca en git. Si falta, el servicio no arranca.
+    # Este servicio solo VALIDA tokens; no los emite.
+    secret: ${JWT_SECRET:}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  storage:
+    # Carpeta de los archivos subidos. En Docker: /app/uploads, con un volumen montado.
+    path: ${STORAGE_PATH:./uploads}
+  order-service:
+    # URL directa por ahora; cuando exista Eureka se cambia a descubrimiento.
+    url: ${ORDER_SERVICE_URL:http://localhost:8103}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
