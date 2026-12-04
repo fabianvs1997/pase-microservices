@@ -27,7 +27,7 @@ import java.util.UUID;
 public class JwtService {
 
     public static final String ROLE_CLAIM = "role";
-    private static final String ISSUER = "transport-orders-api";
+    private static final String ISSUER = "auth-service";
 
     private final SecretKey key;
     private final long expirationMs;

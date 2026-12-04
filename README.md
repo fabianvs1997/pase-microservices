@@ -27,7 +27,7 @@ Errores en `application/problem+json` (RFC 9457) con `code`, `traceId` y
 - **Firma:** HS256 con el secreto de la variable `JWT_SECRET` (mínimo 32 caracteres;
   el arranque falla si falta). El mismo valor en todos los servicios: un token
   emitido aquí vale en driver-service y en los demás sin re-login.
-- **Issuer:** `transport-orders-api`, el que validan los demás servicios.
+- **Issuer:** `auth-service`, el que validan los demás servicios.
 - **Claims:** `sub` = email del usuario, `role` = `USER` o `ADMIN`.
 - **Expiración:** 1 hora por defecto (`JWT_EXPIRATION_MS`, 3600000 ms).
 - **Contraseñas:** nunca se guardan en claro; se guarda el hash BCrypt.
