@@ -15,11 +15,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 /**
  * Seguridad JWT sin estado: este servicio valida los tokens por sí mismo (el gateway no valida nada).
  * Todas las peticiones, salvo los endpoints públicos de abajo, necesitan un token Bearer válido firmado
- * con el {@code JWT_SECRET} compartido (el mismo que el monolito y auth-service) y emitido por
+ * con el {@code JWT_SECRET} compartido (el mismo que auth-service) y emitido por
  * {@code transport-orders-api}.
  *
- * <p>Aquí no hay login: los tokens los emite auth-service (por ahora, {@code POST /api/v1/auth/login} del
- * monolito con el mismo secreto). Todavía no hay reglas por rol: el monolito solo tiene el rol USER, así que
+ * <p>Aquí no hay login: los tokens los emite auth-service con el mismo secreto. Todavía no hay reglas por rol:
  * cualquier token válido basta. No hay {@code PasswordEncoder} ni {@code AuthenticationManager} a propósito:
  * pertenecen al flujo de login, no a la validación.
  */

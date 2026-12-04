@@ -20,7 +20,7 @@ import java.util.UUID;
  * Emite y verifica tokens de acceso firmados con HS256.
  *
  * <p>En este servicio solo se usa {@link #parse(String)} en producción: el servicio valida los tokens que
- * emite auth-service (por ahora, el monolito). {@link #generateToken(String, String)} se mantiene porque
+ * emite auth-service. {@link #generateToken(String, String)} se mantiene porque
  * los tests de seguridad crean sus tokens con él, y porque auth-service reutiliza esta misma clase para
  * emitirlos.
  */

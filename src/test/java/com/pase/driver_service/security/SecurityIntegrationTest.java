@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Contexto completo de la aplicación + PostgreSQL real: comprueba la cadena de seguridad de punta a punta.
- * A diferencia del monolito, aquí no hay login: los tokens se crean directamente con el bean
+ * Aquí no hay login: los tokens se crean directamente con el bean
  * {@link JwtService} (la misma clase con la que auth-service los emite).
  */
 @SpringBootTest

@@ -10,7 +10,7 @@ import org.springframework.validation.annotation.Validated;
  * Configuración del JWT. El secreto llega de la variable de entorno {@code JWT_SECRET}; la aplicación
  * no arranca si falta o si tiene menos de 32 caracteres (256 bits para HS256).
  *
- * <p>Debe ser el MISMO secreto con el que el monolito (y más adelante auth-service) emite los tokens:
+ * <p>Debe ser el MISMO secreto con el que auth-service emite los tokens:
  * este servicio solo los valida, nunca los emite.
  *
  * @param secret       secreto compartido para firmar y verificar tokens HS256
