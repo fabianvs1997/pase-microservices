@@ -23,7 +23,7 @@ Los errores siguen RFC 9457 (`application/problem+json`) con un `code` estable (
 
 ## Autenticación
 
-Este servicio **no emite tokens**, solo los valida. Los emite **auth-service**, firmados con el mismo `JWT_SECRET` y con issuer `transport-orders-api`. Copia el
+Este servicio **no emite tokens**, solo los valida. Los emite **auth-service**, firmados con el mismo `JWT_SECRET` y con issuer `auth-service`. Copia el
 `accessToken` y úsalo como Bearer (o en el botón **Authorize** de Swagger).
 
 ## Perfiles

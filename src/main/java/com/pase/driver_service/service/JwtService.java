@@ -29,7 +29,7 @@ public class JwtService {
 
     /** Claim del token que lleva el rol del usuario. */
     public static final String ROLE_CLAIM = "role";
-    private static final String ISSUER = "transport-orders-api";
+    private static final String ISSUER = "auth-service";
 
     private final SecretKey key;
     private final long expirationMs;
