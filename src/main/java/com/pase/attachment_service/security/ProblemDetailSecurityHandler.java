@@ -1,5 +1,6 @@
 package com.pase.attachment_service.security;
 
+import com.pase.attachment_service.exception.GlobalExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -24,17 +25,12 @@ import java.util.Locale;
 /**
  * Escribe las respuestas 401/403 que produce la cadena de seguridad (antes de que se ejecute ningún
  * controlador) en formato {@code application/problem+json}, con {@code code}, {@code traceId} y
- * {@code timestamp}, con el mismo formato que el resto de servicios.
+ * {@code timestamp}, igual que {@link GlobalExceptionHandler}.
  *
  * <p>Usa el {@link JsonMapper} de Jackson 3, que es el que configura Spring Boot 4.
  */
 @Component
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
-
-    /** Prefijo del campo {@code type} de los ProblemDetail; le sigue el código en minúsculas y con guiones. */
-    public static final String TYPE_PREFIX = "urn:problem-type:transport-orders:";
-    /** Clave del MDC con el id de traza de la petición. */
-    public static final String TRACE_ID_KEY = "traceId";
 
     private static final Logger log = LoggerFactory.getLogger(ProblemDetailSecurityHandler.class);
 
@@ -73,10 +69,10 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
                        String code, String detail) throws IOException {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(status.getReasonPhrase());
-        problem.setType(URI.create(TYPE_PREFIX + code.toLowerCase(Locale.ROOT).replace('_', '-')));
+        problem.setType(URI.create(GlobalExceptionHandler.TYPE_PREFIX + code.toLowerCase(Locale.ROOT).replace('_', '-')));
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("code", code);
-        problem.setProperty("traceId", MDC.get(TRACE_ID_KEY));
+        problem.setProperty("traceId", MDC.get(GlobalExceptionHandler.TRACE_ID_KEY));
         problem.setProperty("timestamp", Instant.now());
 
         response.setStatus(status.value());

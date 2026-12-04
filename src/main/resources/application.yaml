@@ -34,6 +34,11 @@ spring:
 
 server:
   port: ${SERVER_PORT:8104}
+  tomcat:
+    # Cuando un archivo supera max-file-size, Tomcat deja de leer la petición y, si queda más cuerpo sin leer
+    # que este valor, corta la conexión en lugar de enviar el 400. Con el valor por defecto (2MB) el cliente
+    # recibiría un error de conexión; 6MB cubre cualquier petición dentro de max-request-size.
+    max-swallow-size: 6MB
   error:
     include-stacktrace: never
 
