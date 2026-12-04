@@ -12,14 +12,14 @@ import jakarta.validation.constraints.Size;
  * @param licenseNumber número de licencia: de 5 a 30 caracteres entre letras, dígitos y guiones
  * @param active        si el conductor está activo; si se omite, se toma {@code true}
  */
-@Schema(description = "Data needed to register a driver")
+@Schema(description = "Datos necesarios para registrar un conductor")
 public record DriverCreateRequest(
         @Schema(example = "Carlos Gómez")
         @NotBlank @Size(max = 150) String name,
-        @Schema(example = "LIC-123456", description = "5-30 chars: letters, digits and dashes")
+        @Schema(example = "LIC-123456", description = "De 5 a 30 caracteres: letras, dígitos y guiones")
         @NotBlank
         @Pattern(regexp = "^[A-Za-z0-9-]{5,30}$",
-                message = "must be 5-30 characters: letters, digits or dashes")
+                message = "debe tener entre 5 y 30 caracteres: letras, dígitos o guiones")
         String licenseNumber,
-        @Schema(description = "Defaults to true when omitted") Boolean active) {
+        @Schema(description = "Si se omite, se toma true") Boolean active) {
 }

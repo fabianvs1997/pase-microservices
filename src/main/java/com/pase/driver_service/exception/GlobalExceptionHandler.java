@@ -1,8 +1,6 @@
 package com.pase.driver_service.exception;
 
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -28,6 +26,8 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -75,7 +75,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                               HttpServletRequest request) {
         log.warn("Modificación concurrente detectada: {}", ex.getMessage());
         return problem(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION",
-                "The resource was modified by another request; reload it and try again", request);
+                "Otra petición modificó el recurso; vuelve a cargarlo e inténtalo de nuevo", request);
     }
 
     /**
@@ -90,7 +90,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                              HttpServletRequest request) {
         log.warn("Violación de integridad de datos: {}", ex.getMostSpecificCause().getMessage());
         return problem(HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION",
-                "The request conflicts with existing data", request);
+                "La petición entra en conflicto con datos existentes", request);
     }
 
     /**
@@ -103,9 +103,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                             HttpServletRequest request) {
-        String expected = ex.getRequiredType() == null ? "a valid value" : describe(ex.getRequiredType());
+        String expected = ex.getRequiredType() == null ? "un valor válido" : describe(ex.getRequiredType());
         return problem(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER",
-                "Parameter '" + ex.getName() + "' has invalid value '" + ex.getValue() + "'; expected " + expected,
+                "El parámetro '" + ex.getName() + "' tiene un valor no válido '" + ex.getValue() + "'; se esperaba " + expected,
                 request);
     }
 
@@ -120,7 +120,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ProblemDetail> handleBadSortProperty(PropertyReferenceException ex,
                                                                HttpServletRequest request) {
         return problem(HttpStatus.BAD_REQUEST, "INVALID_SORT",
-                "Cannot sort by '" + ex.getPropertyName() + "'", request);
+                "No se puede ordenar por '" + ex.getPropertyName() + "'", request);
     }
 
     /**
@@ -135,7 +135,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Excepción no controlada en {} {}", request.getMethod(), request.getRequestURI(), ex);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
-                "An unexpected error occurred. Reference: " + MDC.get(TRACE_ID_KEY), request);
+                "Ocurrió un error inesperado. Referencia: " + MDC.get(TRACE_ID_KEY), request);
     }
 
     // ---- Excepciones de Spring MVC que gestiona ResponseEntityExceptionHandler ----
@@ -152,7 +152,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         : fieldError(error.getObjectName(), error.getDefaultMessage()))
                 .toList();
         ProblemDetail body = ex.getBody();
-        body.setDetail("Request validation failed: " + errors.size() + " invalid field(s)");
+        body.setDetail("La validación de la petición falló: " + errors.size() + " campo(s) no válido(s)");
         body.setProperty("errors", errors);
         return handleExceptionInternal(ex, body, headers, status, request);
     }
@@ -168,7 +168,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                 message(error))))
                 .toList();
         ProblemDetail body = ex.getBody();
-        body.setDetail("Request validation failed: " + errors.size() + " invalid parameter(s)");
+        body.setDetail("La validación de la petición falló: " + errors.size() + " parámetro(s) no válido(s)");
         body.setProperty("errors", errors);
         return handleExceptionInternal(ex, body, headers, status, request);
     }
@@ -242,26 +242,29 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error.getDefaultMessage();
     }
 
-    /** Explica un JSON inválido sin exponer detalles internos del parser: valor de enum incorrecto, tipo incorrecto o sintaxis rota. */
+    /**
+     * Explica un JSON inválido sin exponer detalles internos del parser: valor de enum incorrecto, tipo incorrecto
+     * o sintaxis rota. Usa las excepciones de Jackson 3 ({@code tools.jackson}), que es el que usa Spring MVC en Boot 4.
+     */
     private static String readableMessage(HttpMessageNotReadableException ex) {
         if (ex.getCause() instanceof InvalidFormatException ife) {
             String field = ife.getPath().stream()
-                    .map(ref -> ref.getFieldName() != null ? ref.getFieldName() : "[" + ref.getIndex() + "]")
+                    .map(ref -> ref.getPropertyName() != null ? ref.getPropertyName() : "[" + ref.getIndex() + "]")
                     .reduce((a, b) -> a + "." + b)
                     .orElse("body");
-            return "Field '" + field + "' has invalid value '" + ife.getValue() + "'; expected "
+            return "El campo '" + field + "' tiene un valor no válido '" + ife.getValue() + "'; se esperaba "
                     + describe(ife.getTargetType());
         }
-        if (ex.getCause() instanceof JsonProcessingException) {
-            return "Malformed JSON request body";
+        if (ex.getCause() instanceof JacksonException) {
+            return "El cuerpo de la petición no es un JSON válido";
         }
-        return "Request body is missing or unreadable";
+        return "Falta el cuerpo de la petición o no se puede leer";
     }
 
     /** Describe el tipo esperado: los valores permitidos si es un enum o, si no, el nombre simple del tipo. */
     private static String describe(Class<?> type) {
         if (type.isEnum()) {
-            return "one of " + Arrays.toString(type.getEnumConstants());
+            return "uno de " + Arrays.toString(type.getEnumConstants());
         }
         return type.getSimpleName();
     }

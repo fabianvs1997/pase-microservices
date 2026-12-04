@@ -12,6 +12,6 @@ import java.util.UUID;
  * @param licenseNumber número de licencia
  * @param active        si el conductor está activo
  */
-@Schema(description = "A driver")
+@Schema(description = "Un conductor")
 public record DriverResponse(UUID id, String name, String licenseNumber, boolean active) {
 }

@@ -8,6 +8,6 @@ public class ResourceNotFoundException extends DomainException {
      * @param id       identificador que se buscó
      */
     public ResourceNotFoundException(String resource, Object id) {
-        super(resource.toUpperCase() + "_NOT_FOUND", resource + " with id " + id + " was not found");
+        super(resource.toUpperCase() + "_NOT_FOUND", "No se encontró " + resource + " con id " + id);
     }
 }

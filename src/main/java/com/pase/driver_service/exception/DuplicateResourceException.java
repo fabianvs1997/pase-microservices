@@ -11,6 +11,6 @@ public class DuplicateResourceException extends DomainException {
      */
     public DuplicateResourceException(String resource, String field, String value) {
         super(resource.toUpperCase() + "_ALREADY_EXISTS",
-                resource + " with " + field + " '" + value + "' already exists");
+                "Ya existe un " + resource + " con " + field + " '" + value + "'");
     }
 }

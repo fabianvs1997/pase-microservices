@@ -22,6 +22,11 @@ spring:
     web:
       pageable:
         max-page-size: 100
+  web:
+    # Idioma fijo en español: los mensajes de Bean Validation (@NotBlank, @Size...) salen en español
+    # sea cual sea la cabecera Accept-Language del cliente.
+    locale: es
+    locale-resolver: fixed
 
 server:
   port: ${SERVER_PORT:8102}
