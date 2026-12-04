@@ -5,6 +5,8 @@ import com.pase.driver_service.dto.DriverResponse;
 import com.pase.driver_service.dto.PageResponse;
 import org.springframework.data.domain.Pageable;
 
+import java.util.UUID;
+
 /**
  * Casos de uso de los conductores.
  */
@@ -28,4 +30,9 @@ public interface DriverService {
      * @return página con los conductores activos
      */
     PageResponse<DriverResponse> listActiveDrivers(Pageable pageable);
+
+
+    DriverResponse getDriverById(UUID id);
+
+
 }

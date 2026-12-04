@@ -5,6 +5,7 @@ import com.pase.driver_service.dto.DriverResponse;
 import com.pase.driver_service.dto.PageResponse;
 import com.pase.driver_service.entity.Driver;
 import com.pase.driver_service.exception.DuplicateResourceException;
+import com.pase.driver_service.exception.ResourceNotFoundException;
 import com.pase.driver_service.mapper.DriverMapper;
 import com.pase.driver_service.repository.DriverRepository;
 import org.slf4j.Logger;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Implementación de {@link DriverService} sobre JPA.
@@ -64,5 +66,13 @@ public class DriverServiceImpl implements DriverService {
     @Transactional(readOnly = true)
     public PageResponse<DriverResponse> listActiveDrivers(Pageable pageable) {
         return PageResponse.of(driverRepository.findByActiveTrue(pageable).map(driverMapper::toResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DriverResponse getDriverById(UUID id) {
+        return driverRepository.findById(id)
+                .map(driverMapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Driver", id));
     }
 }

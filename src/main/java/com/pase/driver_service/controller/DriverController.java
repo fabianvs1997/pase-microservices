@@ -15,14 +15,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.UUID;
 
 /**
  * API REST de conductores, publicada en {@code /api/v1/drivers}.
@@ -74,4 +71,19 @@ public class DriverController {
     public PageResponse<DriverResponse> listActive(@ParameterObject @PageableDefault(size = 20, sort = "name") Pageable pageable) {
         return driverService.listActiveDrivers(pageable);
     }
+
+
+    /**
+     * Returns one driver, active or not. Exists for order-service: when assigning an
+     * order it fetches the driver here and rejects inactive ones itself with 409.
+     */
+    @Operation(summary = "Get a driver by id")
+    @ApiResponse(responseCode = "200", description = "Driver found")
+    @ApiResponse(responseCode = "404", description = "Driver not found", content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping("/{id}")
+    public DriverResponse getById(@PathVariable UUID id) {
+        return driverService.getDriverById(id);
+    }
+
+
 }
