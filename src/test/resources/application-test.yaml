@@ -1,0 +1,5 @@
+app:
+  jwt:
+    # Secreto SOLO para tests (nunca el de producción). Mínimo 32 caracteres.
+    # Sin esto el contexto de los tests no arranca: JwtProperties exige un secreto no vacío.
+    secret: test-only-secret-para-tests-order-service-001
