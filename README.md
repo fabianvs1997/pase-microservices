@@ -82,7 +82,8 @@ docker compose up -d --build
 
 Cada Dockerfile es *multi-stage*: una etapa con Maven compila el jar y otra, solo con el JRE, lo ejecuta.
 Las dependencias de Maven se guardan en una caché de BuildKit compartida por los 4 servicios, así que solo la
-primera construcción las descarga.
+primera construcción las descarga: tarda unos 10 minutos, y las siguientes, unos segundos por servicio.
+`docker compose build --no-cache` vacía también esa caché y vuelve a descargarlo todo.
 
 Compose arranca primero las 4 bases y espera a que estén sanas; después arranca los servicios en orden de
 dependencia: auth y driver primero, luego order y por último attachment. Comprueba el estado con
