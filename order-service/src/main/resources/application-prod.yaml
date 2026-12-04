@@ -1,0 +1,12 @@
+# Perfil prod: producción. Todo llega de variables de entorno:
+# DB_URL, DB_USER, DB_PASSWORD, JWT_SECRET y DRIVER_SERVICE_URL son obligatorias.
+app:
+  logging:
+    format: JSON
+
+# La documentación de la API no se publica en producción.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

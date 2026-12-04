@@ -1,0 +1,49 @@
+# Entorno local: PostgreSQL + order-service.
+#   cp .env.example .env   (y rellena DB_PASSWORD y JWT_SECRET)
+#   ./mvnw package         (la imagen usa el jar de target/)
+#   docker compose up --build
+# Las variables se leen del .env de esta carpeta.
+#
+# driver-service NO se levanta aquí: se usa el que ya está publicado en el puerto 8102 del host
+# (por ejemplo, con el docker compose de driver-service). Desde el contenedor, "localhost" sería el propio
+# contenedor, por eso se llega al host con host.docker.internal.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    ports:
+      # Puerto del host configurable; por defecto 5435 (5432 suele ser auth-service o un PostgreSQL local
+      # y 5434 el de driver-service).
+      - "${DB_HOST_PORT:-5435}:5432"
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d orders_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  order-service:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/orders_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      # No se reutiliza DRIVER_SERVICE_URL del .env: ese apunta a localhost, que aquí sería el contenedor.
+      DRIVER_SERVICE_URL: ${DOCKER_DRIVER_SERVICE_URL:-http://host.docker.internal:8102}
+    extra_hosts:
+      # En Docker Desktop host.docker.internal ya existe; en Linux hace falta esta línea.
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8103:8103"
+
+volumes:
+  orders-data:
