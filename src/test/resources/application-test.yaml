@@ -3,3 +3,6 @@ app:
     # Secreto SOLO para tests (nunca el de producción). Mínimo 32 caracteres.
     # Sin esto el contexto de los tests no arranca: JwtProperties exige un secreto no vacío.
     secret: test-only-secret-para-tests-order-service-001
+  driver-service:
+    # Obligatoria fuera de dev. Los tests que llaman a driver-service la sustituyen por su servidor simulado.
+    url: http://localhost:8102

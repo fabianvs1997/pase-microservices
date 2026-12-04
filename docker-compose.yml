@@ -32,13 +32,13 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       DB_URL: jdbc:postgresql://postgres:5432/orders_db
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       # No se reutiliza DRIVER_SERVICE_URL del .env: ese apunta a localhost, que aquí sería el contenedor.
       DRIVER_SERVICE_URL: ${DOCKER_DRIVER_SERVICE_URL:-http://host.docker.internal:8102}
-      LOG_FORMAT: ${LOG_FORMAT:-JSON}
     extra_hosts:
       # En Docker Desktop host.docker.internal ya existe; en Linux hace falta esta línea.
       - "host.docker.internal:host-gateway"

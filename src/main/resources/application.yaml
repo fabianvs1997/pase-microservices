@@ -1,13 +1,16 @@
 spring:
   application:
     name: order-service
+  profiles:
+    # Perfiles: dev (local), qa y prod. Se elige con SPRING_PROFILES_ACTIVE; sin ella se usa dev.
+    default: dev
   config:
     # Permite que `./mvnw spring-boot:run` lea un archivo .env local (nunca se sube al repositorio).
     import: optional:file:.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/orders_db}
-    username: ${DB_USER:postgres}
-    # Sin valor por defecto: va en .env o en la run config de IntelliJ.
+    # Sin valores por defecto: llegan del entorno (o del .env en local). Solo dev define url y usuario por defecto.
+    url: ${DB_URL}
+    username: ${DB_USER}
     password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
@@ -56,7 +59,8 @@ app:
     secret: ${JWT_SECRET}
   driver-service:
     # URL directa por ahora; cuando exista Eureka se cambia a descubrimiento.
-    url: ${DRIVER_SERVICE_URL:http://localhost:8102}
+    # Obligatoria en qa y prod; dev usa http://localhost:8102 por defecto.
+    url: ${DRIVER_SERVICE_URL}
 
 springdoc:
   swagger-ui:
