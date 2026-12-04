@@ -48,7 +48,7 @@ class JwtServiceTest {
     /** Un token con la firma correcta pero de otro issuer se rechaza. */
     @Test
     void tokenFromAnotherIssuerIsRejected() {
-        String token = TestTokens.token(SECRET, "transport-orders-api", "ana@example.com", "USER",
+        String token = TestTokens.token(SECRET, "otro-servicio", "ana@example.com", "USER",
                 Instant.now(), Duration.ofHours(1));
 
         assertThat(jwtService.parse(token)).isEmpty();
