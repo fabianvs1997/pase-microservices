@@ -1,6 +1,5 @@
 # Entorno local completo: PostgreSQL + driver-service.
 #   cp .env.example .env   (y rellena DB_PASSWORD y JWT_SECRET)
-#   ./mvnw package         (la imagen usa el jar de target/)
 #   docker compose up --build
 # Las variables se leen del .env de esta carpeta.
 services:

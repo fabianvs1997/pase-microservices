@@ -122,7 +122,6 @@ Los archivos se guardan en `./uploads` (ignorada por git).
 
 ```bash
 cp .env.example .env              # rellena DB_PASSWORD y JWT_SECRET
-./mvnw package                    # la imagen usa el jar de target/
 docker compose up --build
 ```
 
@@ -161,7 +160,6 @@ curl -s -OJ localhost:8104/api/v1/orders/$ORDER_ID/attachments/<attachmentId>/do
 ## Imagen Docker
 
 ```bash
-./mvnw package                                 # genera target/attachment-service-*.jar
 docker build -t attachment-service .
 docker run -p 8104:8104 -v attachments-files:/app/uploads \
   -e DB_URL=jdbc:postgresql://host:5432/attach_db -e DB_USER=... -e DB_PASSWORD=... \

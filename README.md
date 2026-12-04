@@ -59,8 +59,9 @@ Cada carpeta tiene su propio README con el detalle del servicio.
 
 ### Requisitos
 
-- Docker Desktop (o Docker Engine con el plugin Compose)
-- JDK 21, solo para compilar los jar de driver, order y attachment (auth se compila dentro de su Dockerfile)
+- Docker Desktop (o Docker Engine con el plugin Compose). No hace falta tener Java ni Maven instalados: cada
+  imagen compila su servicio.
+- JDK 21, solo si quieres correr las pruebas o un servicio fuera de Docker.
 
 ### 1. Configurar las variables
 
@@ -73,21 +74,16 @@ Edita `.env` y rellena:
 - `DB_PASSWORD`: contraseña de las 4 bases PostgreSQL.
 - `JWT_SECRET`: secreto compartido para firmar los tokens; **mínimo 32 caracteres**.
 
-### 2. Compilar los jar
-
-```powershell
-cd driver-service; .\mvnw.cmd package -DskipTests; cd ..
-cd order-service; .\mvnw.cmd package -DskipTests; cd ..
-cd attachment-service; .\mvnw.cmd package -DskipTests; cd ..
-```
-
-En Linux o macOS, usa `./mvnw` en lugar de `.\mvnw.cmd`.
-
-### 3. Levantar todo
+### 2. Levantar todo
 
 ```powershell
 docker compose up -d --build
 ```
+
+Cada Dockerfile es *multi-stage*: una etapa con Maven compila el jar y otra, solo con el JRE, lo ejecuta.
+Las dependencias de Maven se guardan en una caché de BuildKit compartida por los 4 servicios, así que solo la
+primera construcción las descarga: tarda unos 10 minutos, y las siguientes, unos segundos por servicio.
+`docker compose build --no-cache` vacía también esa caché y vuelve a descargarlo todo.
 
 Compose arranca primero las 4 bases y espera a que estén sanas; después arranca los servicios en orden de
 dependencia: auth y driver primero, luego order y por último attachment. Comprueba el estado con

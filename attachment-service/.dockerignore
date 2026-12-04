@@ -1,3 +1,4 @@
-# Solo entra en la imagen el jar de target/; nada más del proyecto.
+# Solo entran en el contexto de build el pom y el código fuente.
 *
-!target/attachment-service-*.jar
+!pom.xml
+!src/main/**
