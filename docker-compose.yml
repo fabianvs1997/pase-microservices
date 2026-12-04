@@ -1,0 +1,53 @@
+# Entorno local: PostgreSQL + attachment-service.
+#   cp .env.example .env   (y rellena DB_PASSWORD y JWT_SECRET)
+#   ./mvnw package         (la imagen usa el jar de target/)
+#   docker compose up --build
+# Las variables se leen del .env de esta carpeta.
+#
+# order-service NO se levanta aquí: se usa el que ya está publicado en el puerto 8103 del host
+# (por ejemplo, con el docker compose de order-service). Desde el contenedor, "localhost" sería el propio
+# contenedor, por eso se llega al host con host.docker.internal.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: attach_db
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    ports:
+      # Puerto del host configurable; por defecto 5436 (5432 auth-service, 5434 driver-service,
+      # 5435 order-service).
+      - "${DB_HOST_PORT:-5436}:5432"
+    volumes:
+      - attachments-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d attach_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  attachment-service:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/attach_db
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      # No se reutiliza ORDER_SERVICE_URL del .env: ese apunta a localhost, que aquí sería el contenedor.
+      ORDER_SERVICE_URL: ${DOCKER_ORDER_SERVICE_URL:-http://host.docker.internal:8103}
+      LOG_FORMAT: ${LOG_FORMAT:-JSON}
+    extra_hosts:
+      # En Docker Desktop host.docker.internal ya existe; en Linux hace falta esta línea.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Los archivos subidos sobreviven a reinicios y a reconstrucciones de la imagen.
+      - attachments-files:/app/uploads
+    ports:
+      - "8104:8104"
+
+volumes:
+  attachments-data:
+  attachments-files:
