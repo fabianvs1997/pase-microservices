@@ -66,6 +66,7 @@ cp .env.example .env      # rellena DB_PASSWORD y JWT_SECRET
 
 ```bash
 cp .env.example .env      # rellena DB_PASSWORD y JWT_SECRET
+./mvnw package            # la imagen usa el jar de target/
 docker compose up --build
 ```
 
@@ -74,6 +75,7 @@ Swagger: <http://localhost:8102/swagger-ui.html>
 ## Imagen Docker
 
 ```bash
+./mvnw package                                 # genera target/driver-service-*.jar
 docker build -t driver-service .
 docker run -p 8102:8102 \
   -e DB_URL=jdbc:postgresql://host:5432/drivers_db -e DB_USER=... -e DB_PASSWORD=... \

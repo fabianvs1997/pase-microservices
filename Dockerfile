@@ -1,19 +1,9 @@
-# ---- Compilación ----
-# Imagen oficial de Maven (no ./mvnw: en Windows el script puede llegar con CRLF y fallar en Linux).
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /workspace
-# Primero solo el pom: las dependencias quedan en una capa cacheada mientras no cambie.
-COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
-COPY src ./src
-# Los tests se ejecutan en el pipeline (necesitan Docker para Testcontainers), no dentro de la imagen.
-RUN mvn -B -q package -DskipTests -Djacoco.skip=true
-
-# ---- Ejecución ----
+# Imagen de ejecución a partir del jar ya compilado. Antes de construirla:
+#   ./mvnw package        (o ./mvnw verify, que además pasa los tests)
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
-COPY --from=build /workspace/target/driver-service-*.jar app.jar
+COPY target/driver-service-*.jar app.jar
 USER app
 
 # Perfil por defecto de la imagen: prod. docker compose (local) lo cambia a dev.

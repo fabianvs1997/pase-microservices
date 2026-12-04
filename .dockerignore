@@ -1,6 +1,3 @@
-.git
-.idea
-.vscode
-target
-.env
-*.md
+# Solo entra en la imagen el jar de target/; nada más del proyecto.
+*
+!target/driver-service-*.jar
