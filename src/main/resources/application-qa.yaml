@@ -1,0 +1,6 @@
+# Perfil qa: entorno de pruebas compartido. Todo llega de variables de entorno:
+# DB_URL, DB_USER, DB_PASSWORD y JWT_SECRET son obligatorias.
+# Swagger sigue activo para que QA pueda probar la API a mano.
+app:
+  logging:
+    format: ${LOG_FORMAT:JSON}

@@ -1,13 +1,17 @@
 spring:
   application:
     name: driver-service
+  profiles:
+    # Perfiles: dev (local), qa y prod. Se elige con SPRING_PROFILES_ACTIVE; sin ella se usa dev.
+    default: dev
   config:
     # Permite que `./mvnw spring-boot:run` lea un archivo .env local (nunca se sube al repositorio).
     import: optional:file:.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/drivers_db}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:12345678@}
+    # Sin valores por defecto: las credenciales llegan siempre del entorno (o del .env en local).
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
