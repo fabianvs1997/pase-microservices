@@ -1,11 +1,7 @@
 # Entorno local completo: los 4 microservicios + una base PostgreSQL para cada uno.
 #
 #   cp .env.example .env        (y rellena DB_PASSWORD y JWT_SECRET)
-#   Compila los jar que copian driver, order y attachment (auth compila dentro de su Dockerfile):
-#     cd driver-service; .\mvnw.cmd package -DskipTests; cd ..
-#     cd order-service; .\mvnw.cmd package -DskipTests; cd ..
-#     cd attachment-service; .\mvnw.cmd package -DskipTests; cd ..
-#   docker compose up -d --build
+#   docker compose up -d --build   (cada imagen compila su servicio con Maven; no hace falta compilar antes)
 #
 # Los servicios se hablan por la red interna de compose usando el nombre del servicio
 # (http://driver-service:8102, http://order-service:8103): ya no hace falta host.docker.internal.

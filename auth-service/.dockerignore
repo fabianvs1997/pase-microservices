@@ -1,0 +1,4 @@
+# Solo entran en el contexto de build el pom y el código fuente.
+*
+!pom.xml
+!src/main/**

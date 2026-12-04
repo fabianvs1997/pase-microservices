@@ -129,7 +129,6 @@ docker compose up -d postgres     # solo la base de datos
 
 ```bash
 cp .env.example .env              # rellena DB_PASSWORD y JWT_SECRET
-./mvnw package                    # la imagen usa el jar de target/
 docker compose up --build         # perfil dev
 ```
 
@@ -165,7 +164,6 @@ curl -s "localhost:8103/api/v1/orders?status=CREATED" -H "Authorization: Bearer 
 ## Imagen Docker
 
 ```bash
-./mvnw package                                 # genera target/order-service-*.jar
 docker build -t order-service .
 docker run -p 8103:8103 \
   -e DB_URL=jdbc:postgresql://host:5432/orders_db -e DB_USER=... -e DB_PASSWORD=... \
