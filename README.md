@@ -250,4 +250,3 @@ Las pruebas de integración necesitan Docker en ejecución.
 Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,
 `mapper`, `exception`, `security` y `config`.
 
-El historial de Git de cada servicio se conservó al reunirlos en este repositorio.
