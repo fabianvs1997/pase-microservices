@@ -247,6 +247,44 @@ cd order-service; .\mvnw.cmd test
 
 Las pruebas de integración necesitan Docker en ejecución.
 
+### Colección de Postman
+
+`postman/` contiene una colección con todos los endpoints y sus casos de error (110 peticiones con tests):
+salud y OpenAPI, registro/login/JWT, conductores, órdenes con su máquina de estados, y adjuntos
+(tipos permitidos, firma real del archivo, límite de 5 MB, nombres con `../`, descarga desde otra orden...).
+
+1. Importa `postman/pase-microservices.postman_collection.json` y `postman/local.postman_environment.json`.
+2. En *Settings → General → Working directory* elige la carpeta `postman/` (las subidas de PNG y JPEG usan
+   `postman/files/`).
+3. Selecciona el entorno *PASE local* y ejecuta la colección completa con el *Runner*, en orden: cada carpeta usa
+   el token y los ids que guarda la anterior. Cada ejecución crea sus propios datos, así que se puede repetir.
+
+Desde la terminal, con Newman:
+
+```powershell
+npx newman run postman/pase-microservices.postman_collection.json -e postman/local.postman_environment.json --working-dir postman
+```
+
+La carpeta *05 · Resiliencia* (respuestas 503 con un servicio caído) se omite salvo que pongas
+`runResilience=true` en el entorno y pares antes el servicio que indica cada petición.
+
+### Análisis con SonarQube
+
+Cada servicio se analiza como un proyecto propio (`pase-auth-service`, `pase-driver-service`, ...), con la
+cobertura del informe de JaCoCo.
+
+1. Levanta SonarQube (la primera vez tarda ~1 min): `docker compose -f sonarqube/docker-compose.yml up -d`
+2. Entra en http://localhost:9000 (`admin` / `admin`, te pedirá cambiarla) y crea un token en
+   *My Account → Security → Generate Token* (tipo *Global Analysis Token*).
+3. Lanza el análisis de los 4 servicios:
+
+```powershell
+$env:SONAR_TOKEN = "sqa_..."; .\sonar-scan.ps1
+```
+
+Para un solo servicio: `cd order-service; .\mvnw.cmd verify sonar:sonar` (con `SONAR_TOKEN` definido).
+Contra otro servidor (p. ej. SonarCloud o uno corporativo) usa `-HostUrl` o `-Dsonar.host.url=...`.
+
 ---
 
 ## Estructura del repositorio
@@ -260,7 +298,10 @@ Las pruebas de integración necesitan Docker en ejecución.
 ├── frontend/              # interfaz web (React + nginx) y pruebas de punta a punta
 ├── docker-compose.yml     # entorno completo: 4 bases + 4 servicios + interfaz
 ├── .env.example           # plantilla de variables (copiar a .env)
-└── test-microservices.ps1 # prueba de humo end-to-end
+├── test-microservices.ps1 # prueba de humo end-to-end
+├── sonar-scan.ps1         # análisis SonarQube de los 4 servicios
+├── postman/               # colección y entorno de Postman
+└── sonarqube/             # servidor SonarQube local (docker compose)
 ```
 
 Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,

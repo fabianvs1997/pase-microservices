@@ -13,3 +13,6 @@ Thumbs.db
 
 # Instrucciones locales para asistentes de IA: no se versionan.
 CLAUDE.md
+
+# Caché local del escáner de SonarQube.
+**/.sonar/
