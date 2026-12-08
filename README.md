@@ -184,6 +184,21 @@ Para probar desde Swagger, obtén un token en auth-service y pégalo en el botó
 
 ---
 
+## Interfaz web
+
+[frontend](frontend) es una interfaz en React + TypeScript servida por nginx en <http://localhost:8080>. Se levanta con el
+resto (`docker compose up -d --build`) o, si el backend ya está arriba, sola con `docker compose up -d --build frontend`.
+
+- **Panel** con el estado de los 4 servicios, órdenes por estado y últimas órdenes.
+- **Órdenes**: alta, filtros, asignación de conductor, cambio de estado y adjuntos con vista previa.
+- **Conductores**: alta, renombrar, desactivar y reactivar.
+- **Pruebas**: 8 escenarios de punta a punta (76 pasos) que se ejecutan con un clic y generan un informe en Markdown.
+
+nginx hace de proxy hacia los servicios, así que el backend no necesita CORS. Detalles en
+[frontend/README.md](frontend/README.md).
+
+---
+
 ## Flujo de uso
 
 ```
@@ -342,7 +357,8 @@ Contra otro servidor (p. ej. SonarCloud o uno corporativo) usa `-HostUrl` o `-Ds
 ├── driver-service/        # conductores
 ├── order-service/         # órdenes, estados y asignación
 ├── attachment-service/    # PDF e imágenes de la asignación
-├── docker-compose.yml     # entorno completo: 4 bases + 4 servicios
+├── frontend/              # interfaz web (React + nginx) y pruebas de punta a punta
+├── docker-compose.yml     # entorno completo: 4 bases + 4 servicios + interfaz
 ├── .env.example           # plantilla de variables (copiar a .env)
 ├── test-microservices.ps1 # prueba de humo end-to-end
 ├── sonar-scan.ps1         # análisis SonarQube de los 4 servicios
@@ -355,4 +371,3 @@ Contra otro servidor (p. ej. SonarCloud o uno corporativo) usa `-HostUrl` o `-Ds
 Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,
 `mapper`, `exception`, `security` y `config`.
 
-El historial de Git de cada servicio se conservó al reunirlos en este repositorio.

@@ -1,4 +1,4 @@
-# Entorno local completo: los 4 microservicios + una base PostgreSQL para cada uno.
+# Entorno local completo: los 4 microservicios + una base PostgreSQL para cada uno + la interfaz web.
 #
 #   cp .env.example .env        (y rellena DB_PASSWORD y JWT_SECRET)
 #   docker compose up -d --build   (cada imagen compila su servicio con Maven; no hace falta compilar antes)
@@ -146,6 +146,14 @@ services:
       - attachments-files:/app/uploads
     ports:
       - "8104:8104"
+
+  # ---------------------------------------------------------------- interfaz web
+  frontend:
+    build: ./frontend
+    # Sin depends_on a propósito: nginx resuelve cada servicio al recibir la petición, así que el frontend arranca
+    # aunque falte alguno y el panel muestra cuál está caído.
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
 
 volumes:
   auth-data:
