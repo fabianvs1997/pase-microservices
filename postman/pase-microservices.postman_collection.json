@@ -1,0 +1,3724 @@
+{
+  "info": {
+    "name": "PASE Microservices",
+    "description": "Pruebas de los 4 microservicios: auth (8101), driver (8102), order (8103) y attachment (8104).\n\n**Cómo ejecutarla**: importa también el entorno `local` y lanza la colección completa con el Runner (las carpetas dependen de las anteriores: el login guarda el token y se van guardando ids). Cada ejecución crea su propio usuario, conductores y órdenes, así que se puede repetir sin limpiar la base.\n\nPara volver a empezar desde cero borra la variable de colección `runId`.\n\nDesde la terminal: `npx newman run postman/pase-microservices.postman_collection.json -e postman/local.postman_environment.json --working-dir postman`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Identificador único de la ejecución: hace únicos emails, licencias y orígenes.",
+          "if (!pm.collectionVariables.get('runId')) {",
+          "    pm.collectionVariables.set('runId', Date.now().toString(36));",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Comprobaciones comunes a todas las respuestas de error (RFC 9457 Problem Details).",
+          "if (pm.response.code >= 400) {",
+          "    pm.test('[común] error en formato application/problem+json', () => {",
+          "        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+          "        const p = pm.response.json();",
+          "        pm.expect(p.status).to.eql(pm.response.code);",
+          "        pm.expect(p).to.include.keys('title', 'code', 'type', 'traceId');",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "userEmail",
+      "value": ""
+    },
+    {
+      "key": "license",
+      "value": ""
+    },
+    {
+      "key": "driverId",
+      "value": ""
+    },
+    {
+      "key": "driverName",
+      "value": ""
+    },
+    {
+      "key": "inactiveDriverId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "orderCreatedAt",
+      "value": ""
+    },
+    {
+      "key": "orderCancelId",
+      "value": ""
+    },
+    {
+      "key": "attachmentId",
+      "value": ""
+    },
+    {
+      "key": "mpBoundary",
+      "value": "----PostmanBoundaryPase7MA4YWxk"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 · Salud y documentación",
+      "description": "Endpoints públicos: health de Actuator y OpenAPI de cada servicio.",
+      "item": [
+        {
+          "name": "Health auth-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/actuator/health",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Health driver-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/actuator/health",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Health order-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/actuator/health",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Health attachment-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/actuator/health",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "OpenAPI auth-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es OpenAPI 3', () => pm.expect(pm.response.json().openapi).to.match(/^3\\./));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/v3/api-docs",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "OpenAPI driver-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es OpenAPI 3', () => pm.expect(pm.response.json().openapi).to.match(/^3\\./));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/v3/api-docs",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "OpenAPI order-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es OpenAPI 3', () => pm.expect(pm.response.json().openapi).to.match(/^3\\./));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/v3/api-docs",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "OpenAPI attachment-service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es OpenAPI 3', () => pm.expect(pm.response.json().openapi).to.match(/^3\\./));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/v3/api-docs",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 · Auth (auth-service)",
+      "description": "Registro, login y usuario actual. El login guarda el token que usa el resto de la colección.",
+      "item": [
+        {
+          "name": "Registrar usuario → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('userEmail', `qa.${pm.collectionVariables.get('runId')}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const u = pm.response.json();",
+                  "pm.test('devuelve id, email y rol USER', () => {",
+                  "    pm.expect(u.id).to.be.a('string');",
+                  "    pm.expect(u.email).to.eql(pm.collectionVariables.get('userEmail'));",
+                  "    pm.expect(u.role).to.eql('USER');",
+                  "});",
+                  "pm.test('no expone la contraseña', () => pm.expect(u).to.not.have.property('password'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar email duplicado → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = USER_ALREADY_EXISTS', () => pm.expect(pm.response.json().code).to.eql('USER_ALREADY_EXISTS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar email no válido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye email', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"email\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no-es-un-email\",\n  \"password\": \"S3cure-Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar contraseña < 8 → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye password', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"password\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"corta.{{runId}}@example.com\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar contraseña > 72 → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('longPassword', 'a'.repeat(73));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye password', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"password\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"larga.{{runId}}@example.com\",\n  \"password\": \"{{longPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar campos vacíos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye email, password', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"email\", \"password\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"\",\n  \"password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar JSON malformado → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"x@example.com\", \"password\": ",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Registrar sin cuerpo → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/register",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login → 200 (guarda token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json();",
+                  "pm.test('token Bearer con caducidad', () => {",
+                  "    pm.expect(t.accessToken.split('.')).to.have.lengthOf(3);",
+                  "    pm.expect(t.tokenType).to.eql('Bearer');",
+                  "    pm.expect(t.expiresIn).to.be.above(0);",
+                  "});",
+                  "pm.test('el JWT lleva sub y role', () => {",
+                  "    const payload = JSON.parse(atob(t.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "    pm.expect(payload.sub).to.eql(pm.collectionVariables.get('userEmail'));",
+                  "    pm.expect(payload.role).to.eql('USER');",
+                  "});",
+                  "pm.collectionVariables.set('token', t.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login contraseña incorrecta → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code = INVALID_CREDENTIALS', () => pm.expect(pm.response.json().code).to.eql('INVALID_CREDENTIALS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"incorrecta-123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login usuario inexistente → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code = INVALID_CREDENTIALS', () => pm.expect(pm.response.json().code).to.eql('INVALID_CREDENTIALS'));",
+                  "pm.test('mismo mensaje que con contraseña incorrecta (no revela si el email existe)', () => pm.expect(pm.response.json().detail).to.eql('Invalid e-mail or password'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nadie.{{runId}}@example.com\",\n  \"password\": \"S3cure-Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Login campos vacíos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye email, password', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"email\", \"password\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"\",\n  \"password\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Usuario actual (me) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es el usuario del token', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('userEmail')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "me sin token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/api/v1/auth/me",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "me token inválido → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/api/v1/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token.invalido.xyz",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "me token con firma alterada → 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const [h, p, s] = pm.collectionVariables.get('token').split('.');",
+                  "pm.variables.set('tamperedToken', `${h}.${p}.${s.slice(0, -4)}AAAA`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{authUrl}}/api/v1/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tamperedToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "me con esquema Basic → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Basic dXNlcjpwYXNz"
+              }
+            ],
+            "url": "{{authUrl}}/api/v1/auth/me",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Conductores (driver-service)",
+      "description": "Alta, consulta, listado de activos y modificación de conductores.",
+      "item": [
+        {
+          "name": "Listar sin token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Listar con token inválido → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token.invalido.xyz",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear conductor → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('license', 'lic-' + pm.collectionVariables.get('runId'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('licencia en mayúsculas y activo por defecto', () => {",
+                  "    pm.expect(d.licenseNumber).to.eql(pm.collectionVariables.get('license').toUpperCase());",
+                  "    pm.expect(d.active).to.be.true;",
+                  "});",
+                  "pm.test('cabecera Location apunta al recurso', () => pm.expect(pm.response.headers.get('Location')).to.match(new RegExp(`/api/v1/drivers/${d.id}$`)));",
+                  "pm.collectionVariables.set('driverId', d.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Carlos Gómez {{runId}}\",\n  \"licenseNumber\": \"{{license}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear conductor inactivo → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('active = false', () => pm.expect(pm.response.json().active).to.be.false);",
+                  "pm.collectionVariables.set('inactiveDriverId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Inactivo {{runId}}\",\n  \"licenseNumber\": \"INA-{{runId}}\",\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear licencia duplicada (otra capitalización) → 409",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('licenseUpper', pm.collectionVariables.get('license').toUpperCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = DRIVER_ALREADY_EXISTS', () => pm.expect(pm.response.json().code).to.eql('DRIVER_ALREADY_EXISTS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicado\",\n  \"licenseNumber\": \"{{licenseUpper}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear campos vacíos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye name, licenseNumber', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"name\", \"licenseNumber\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"licenseNumber\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear licencia demasiado corta → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye licenseNumber', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"licenseNumber\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana\",\n  \"licenseNumber\": \"AB1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear licencia con símbolos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye licenseNumber', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"licenseNumber\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana\",\n  \"licenseNumber\": \"LIC_12#45\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear nombre > 150 → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('longName', 'N'.repeat(151));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye name', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"name\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{longName}}\",\n  \"licenseNumber\": \"LONG-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear active con tipo incorrecto → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana\",\n  \"licenseNumber\": \"TIPO-{{runId}}\",\n  \"active\": \"quizas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Obtener conductor → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es el creado', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('driverId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers/{{driverId}}"
+          }
+        },
+        {
+          "name": "Obtener conductor inactivo → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('se devuelve aunque esté inactivo', () => pm.expect(pm.response.json().active).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers/{{inactiveDriverId}}"
+          }
+        },
+        {
+          "name": "Obtener inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = DRIVER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('DRIVER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers/00000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "name": "Obtener id no UUID → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_PARAMETER', () => pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers/no-es-uuid"
+          }
+        },
+        {
+          "name": "Listar activos → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('estructura de página', () => {",
+                  "    pm.expect(p).to.include.keys('content', 'page', 'size', 'totalElements', 'totalPages');",
+                  "    pm.expect(p.page).to.eql(0);",
+                  "    pm.expect(p.size).to.eql(100);",
+                  "});",
+                  "pm.test('solo conductores activos', () => p.content.forEach(d => pm.expect(d.active).to.be.true));",
+                  "pm.test('no incluye el inactivo', () => pm.expect(p.content.map(d => d.id)).to.not.include(pm.collectionVariables.get('inactiveDriverId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers?page=0&size=100"
+          }
+        },
+        {
+          "name": "Listar paginado (size=1) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('una sola fila', () => pm.expect(pm.response.json().content.length).to.be.at.most(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers?page=0&size=1"
+          }
+        },
+        {
+          "name": "Listar ordenado por nombre desc → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers?sort=name,desc"
+          }
+        },
+        {
+          "name": "Listar ordenación no válida → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_SORT', () => pm.expect(pm.response.json().code).to.eql('INVALID_SORT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{driverUrl}}/api/v1/drivers?sort=noExiste"
+          }
+        },
+        {
+          "name": "Modificar nombre → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('nombre cambiado y licencia intacta', () => {",
+                  "    pm.expect(d.name).to.eql(`Carlos Gómez Ruiz ${pm.collectionVariables.get('runId')}`);",
+                  "    pm.expect(d.licenseNumber).to.eql(pm.collectionVariables.get('license').toUpperCase());",
+                  "});",
+                  "pm.collectionVariables.set('driverName', d.name);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers/{{driverId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Carlos Gómez Ruiz {{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Desactivar → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('active = false', () => pm.expect(pm.response.json().active).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers/{{driverId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reactivar → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('active = true', () => pm.expect(pm.response.json().active).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers/{{driverId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Modificar sin campos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers/{{driverId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Modificar nombre en blanco → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye name', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"name\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers/{{driverId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Modificar inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = DRIVER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('DRIVER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{driverUrl}}/api/v1/drivers/00000000-0000-4000-8000-000000000000",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"X\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Órdenes (order-service)",
+      "description": "Creación, consulta, filtros, asignación de conductor y máquina de estados.",
+      "item": [
+        {
+          "name": "Crear sin token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"A\",\n  \"destination\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Crear orden → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const o = pm.response.json();",
+                  "pm.test('nace en CREATED y sin conductor', () => {",
+                  "    pm.expect(o.status).to.eql('CREATED');",
+                  "    pm.expect(o.driverId).to.be.null;",
+                  "    pm.expect(o.driverName).to.be.null;",
+                  "    pm.expect(o.createdAt).to.be.a('string');",
+                  "});",
+                  "pm.test('cabecera Location', () => pm.expect(pm.response.headers.get('Location')).to.match(new RegExp(`/api/v1/orders/${o.id}$`)));",
+                  "pm.collectionVariables.set('orderId', o.id);",
+                  "pm.collectionVariables.set('orderCreatedAt', o.createdAt);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"Av. Reforma 222, CDMX [{{runId}}]\",\n  \"destination\": \"Blvd. 5 de Mayo 10, Puebla\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear segunda orden (para cancelar) → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('orderCancelId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"Calle Falsa 123, Monterrey [{{runId}}]\",\n  \"destination\": \"Av. Juárez 1, Guadalajara\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear campos vacíos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye origin, destination', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"origin\", \"destination\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"\",\n  \"destination\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear origen > 200 → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('longText', 'x'.repeat(201));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye origin', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"origin\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": \"{{longText}}\",\n  \"destination\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear sin cuerpo → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders"
+          }
+        },
+        {
+          "name": "Obtener orden → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('es la creada', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('orderId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "Obtener inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ORDER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders/00000000-0000-4000-8000-000000000000"
+          }
+        },
+        {
+          "name": "Obtener id no UUID → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_PARAMETER', () => pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders/123"
+          }
+        },
+        {
+          "name": "Listar por estado CREATED → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('todas en CREATED', () => pm.response.json().content.forEach(o => pm.expect(o.status).to.eql('CREATED')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?status=CREATED&size=50"
+          }
+        },
+        {
+          "name": "Listar por origen (contiene) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('encuentra las 2 órdenes de esta ejecución', () => pm.expect(p.totalElements).to.eql(2));",
+                  "pm.test('todas contienen el texto', () => p.content.forEach(o => pm.expect(o.origin).to.include(pm.collectionVariables.get('runId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?origin={{runId}}"
+          }
+        },
+        {
+          "name": "Listar por destino y rango de fechas → 200",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const created = new Date(pm.collectionVariables.get('orderCreatedAt'));",
+                  "pm.variables.set('fromDate', new Date(created.getTime() - 60000).toISOString());",
+                  "pm.variables.set('toDate', new Date(Date.now() + 60000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('incluye la orden creada', () => pm.expect(pm.response.json().content.map(o => o.id)).to.include(pm.collectionVariables.get('orderId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?destination=puebla&from={{fromDate}}&to={{toDate}}"
+          }
+        },
+        {
+          "name": "Listar rango sin resultados → 200 vacío",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('página vacía', () => pm.expect(pm.response.json().totalElements).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?from=2000-01-01T00:00:00Z&to=2000-01-02T00:00:00Z"
+          }
+        },
+        {
+          "name": "Listar estado no válido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?status=PERDIDA"
+          }
+        },
+        {
+          "name": "Listar fecha no válida → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?from=ayer"
+          }
+        },
+        {
+          "name": "Listar ordenación no válida → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_SORT', () => pm.expect(pm.response.json().code).to.eql('INVALID_SORT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orderUrl}}/api/v1/orders?sort=noExiste"
+          }
+        },
+        {
+          "name": "Asignar conductor inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = DRIVER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('DRIVER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"00000000-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar conductor inactivo → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = DRIVER_NOT_AVAILABLE', () => pm.expect(pm.response.json().code).to.eql('DRIVER_NOT_AVAILABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{inactiveDriverId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar sin driverId → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye driverId', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"driverId\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar driverId no UUID → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar a orden inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ORDER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/00000000-0000-4000-8000-000000000000/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar conductor → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const o = pm.response.json();",
+                  "pm.test('guarda id y nombre del conductor; el estado no cambia', () => {",
+                  "    pm.expect(o.driverId).to.eql(pm.collectionVariables.get('driverId'));",
+                  "    pm.expect(o.driverName).to.eql(pm.collectionVariables.get('driverName'));",
+                  "    pm.expect(o.status).to.eql('CREATED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado CREATED → DELIVERED (salto) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado no válido → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PERDIDA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado sin valor → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = BAD_REQUEST', () => pm.expect(pm.response.json().code).to.eql('BAD_REQUEST'));",
+                  "pm.test('errors incluye status', () => {",
+                  "    const fields = (pm.response.json().errors || []).map(e => e.field);",
+                  "    [\"status\"].forEach(f => pm.expect(fields).to.include(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado de orden inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ORDER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/00000000-0000-4000-8000-000000000000/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado CREATED → IN_TRANSIT → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('IN_TRANSIT', () => pm.expect(pm.response.json().status).to.eql('IN_TRANSIT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar en IN_TRANSIT → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = ORDER_NOT_ASSIGNABLE', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_ASSIGNABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado IN_TRANSIT → CREATED (retroceso) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CREATED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado IN_TRANSIT → DELIVERED → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('DELIVERED', () => pm.expect(pm.response.json().status).to.eql('DELIVERED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado DELIVERED → CANCELLED (terminal) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado CREATED → CANCELLED → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('CANCELLED', () => pm.expect(pm.response.json().status).to.eql('CANCELLED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderCancelId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estado CANCELLED → IN_TRANSIT (terminal) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = INVALID_STATUS_TRANSITION', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATUS_TRANSITION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderCancelId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Asignar orden CANCELLED → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = ORDER_NOT_ASSIGNABLE', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_ASSIGNABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderCancelId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Adjuntos (attachment-service)",
+      "description": "Subida, listado y descarga de PDF/PNG/JPEG. Las subidas de PNG y JPEG usan los archivos de postman/files/: en Postman configura el Working directory a la carpeta postman/ (o vuelve a elegir el archivo).",
+      "item": [
+        {
+          "name": "Listar sin token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Subir PDF (DOCUMENT) → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"albaran.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const a = pm.response.json();",
+                  "pm.test('metadatos correctos', () => {",
+                  "    pm.expect(a.orderId).to.eql(pm.collectionVariables.get('orderId'));",
+                  "    pm.expect(a.kind).to.eql('DOCUMENT');",
+                  "    pm.expect(a.fileName).to.eql('albaran.pdf');",
+                  "    pm.expect(a.contentType).to.eql('application/pdf');",
+                  "    pm.expect(a.size).to.be.above(0);",
+                  "});",
+                  "pm.test('Location apunta a la descarga', () => pm.expect(pm.response.headers.get('Location')).to.match(new RegExp(`/attachments/${a.id}/download$`)));",
+                  "pm.collectionVariables.set('attachmentId', a.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir PDF con tipo genérico octet-stream → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"generico.pdf\"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('el tipo lo decide la firma del archivo', () => pm.expect(pm.response.json().contentType).to.eql('application/pdf'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir PNG (IMAGE) → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('image/png', () => pm.expect(pm.response.json().contentType).to.eql('image/png'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "kind",
+                  "value": "IMAGE",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "files/pixel.png",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Subir JPEG (IMAGE) → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('image/jpeg', () => pm.expect(pm.response.json().contentType).to.eql('image/jpeg'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "kind",
+                  "value": "IMAGE",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "files/pixel.jpg",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Subir con nombre con rutas (../) → 201 saneado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"../../etc/secreto.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('solo se guarda el último segmento del nombre', () => pm.expect(pm.response.json().fileName).to.eql('secreto.pdf'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Listar adjuntos → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('contiene los 5 subidos', () => pm.expect(list.length).to.eql(5));",
+                  "pm.test('del más antiguo al más reciente', () => {",
+                  "    const t = list.map(a => a.uploadedAt);",
+                  "    pm.expect(t).to.eql([...t].sort());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments"
+          }
+        },
+        {
+          "name": "Descargar PDF → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type application/pdf', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test('Content-Disposition attachment con nombre', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment; filename=\"albaran.pdf\"'));",
+                  "pm.test('X-Content-Type-Options nosniff', () => pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'));",
+                  "pm.test('el contenido es el PDF subido', () => pm.expect(pm.response.text()).to.match(/^%PDF-/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments/{{attachmentId}}/download"
+          }
+        },
+        {
+          "name": "Descargar inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ATTACHMENT_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ATTACHMENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments/00000000-0000-4000-8000-000000000000/download"
+          }
+        },
+        {
+          "name": "Descargar a través de otra orden → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ATTACHMENT_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ATTACHMENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderCancelId}}/attachments/{{attachmentId}}/download"
+          }
+        },
+        {
+          "name": "Descargar id no UUID → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_PARAMETER', () => pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments/xyz/download"
+          }
+        },
+        {
+          "name": "Subir a orden sin conductor → 409",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"albaran.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code = ORDER_NOT_ASSIGNED', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_ASSIGNED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderCancelId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir a orden inexistente → 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"albaran.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ORDER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/00000000-0000-4000-8000-000000000000/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Listar de orden inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code = ORDER_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('ORDER_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/00000000-0000-4000-8000-000000000000/attachments"
+          }
+        },
+        {
+          "name": "Listar orderId no UUID → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_PARAMETER', () => pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/no-uuid/attachments"
+          }
+        },
+        {
+          "name": "Subir archivo vacío → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"vacio.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir extensión no permitida (.txt) → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"notas.txt\"\\r\\nContent-Type: text/plain\\r\\n\\r\\n` + 'Esto es texto plano, no un PDF ni una imagen.' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir tipo declarado no permitido → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"albaran.pdf\"\\r\\nContent-Type: text/plain\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir contenido falso (texto con extensión .pdf) → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"falso.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + 'Esto es texto plano, no un PDF ni una imagen.' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir PDF como IMAGE → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nIMAGE\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"foto.png\"\\r\\nContent-Type: image/png\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir PNG como DOCUMENT → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "kind",
+                  "value": "DOCUMENT",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "files/pixel.png",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Subir mayor de 5 MB → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"grande.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n' + '0'.repeat(5 * 1024 * 1024 + 1024) + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_FILE', () => pm.expect(pm.response.json().code).to.eql('INVALID_FILE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir kind no válido → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nVIDEO\\r\\n`;",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"albaran.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code = INVALID_PARAMETER', () => pm.expect(pm.response.json().code).to.eql('INVALID_PARAMETER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir sin kind → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"file\"; filename=\"albaran.pdf\"\\r\\nContent-Type: application/pdf\\r\\n\\r\\n` + '%PDF-1.4\\n1 0 obj << /Type /Catalog >> endobj\\ntrailer << /Root 1 0 R >>\\n%%EOF' + '\\r\\n';",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        },
+        {
+          "name": "Subir sin archivo → 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.collectionVariables.get('mpBoundary');",
+                  "let body = '';",
+                  "body += `--${b}\\r\\nContent-Disposition: form-data; name=\"kind\"\\r\\n\\r\\nDOCUMENT\\r\\n`;",
+                  "body += `--${b}--\\r\\n`;",
+                  "pm.variables.set('mpBody', body);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary={{mpBoundary}}"
+              }
+            ],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{mpBody}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 · Resiliencia (manual)",
+      "description": "Se omiten salvo que el entorno tenga runResilience=true. Antes de cada una, para el servicio del que depende: `docker compose stop driver-service` o `docker compose stop order-service` (y vuelve a arrancarlo después).",
+      "item": [
+        {
+          "name": "Asignar con driver-service caído → 503",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (String(pm.environment.get('runResilience')) !== 'true') {",
+                  "    console.log('Omitida: pon runResilience=true en el entorno y para el servicio indicado');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', () => pm.response.to.have.status(503));",
+                  "pm.test('code = DRIVER_SERVICE_UNAVAILABLE', () => pm.expect(pm.response.json().code).to.eql('DRIVER_SERVICE_UNAVAILABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orderUrl}}/api/v1/orders/{{orderId}}/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requiere `docker compose stop driver-service`. Usa una orden en CREATED si la del flujo ya avanzó."
+          }
+        },
+        {
+          "name": "Listar adjuntos con order-service caído → 503",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (String(pm.environment.get('runResilience')) !== 'true') {",
+                  "    console.log('Omitida: pon runResilience=true en el entorno y para el servicio indicado');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', () => pm.response.to.have.status(503));",
+                  "pm.test('code = ORDER_SERVICE_UNAVAILABLE', () => pm.expect(pm.response.json().code).to.eql('ORDER_SERVICE_UNAVAILABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{attachmentUrl}}/api/v1/orders/{{orderId}}/attachments",
+            "description": "Requiere `docker compose stop order-service`."
+          }
+        }
+      ]
+    }
+  ]
+}

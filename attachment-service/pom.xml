@@ -26,6 +26,15 @@
 		<jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
 		<!-- Vacío por defecto; JaCoCo lo rellena con su agente. Así @{argLine} funciona aunque se use -Djacoco.skip -->
 		<argLine/>
+		<!-- SonarQube: el análisis usa el informe XML de JaCoCo que genera 'verify'.
+		     El servidor y el token se pueden sobrescribir con -Dsonar.host.url=... y -Dsonar.token=... -->
+		<sonar.projectKey>pase-attachment-service</sonar.projectKey>
+		<sonar.projectName>PASE - attachment-service</sonar.projectName>
+		<sonar.host.url>http://localhost:9000</sonar.host.url>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+		<!-- Igual que la exclusión de JaCoCo: la clase main no cuenta para la cobertura -->
+		<sonar.coverage.exclusions>**/*Application.java</sonar.coverage.exclusions>
+		<sonar-maven-plugin.version>5.1.0.4751</sonar-maven-plugin.version>
 	</properties>
 
 	<dependencies>
@@ -213,6 +222,12 @@
 				<configuration>
 					<argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
 				</configuration>
+			</plugin>
+			<!-- Análisis estático: mvnw verify sonar:sonar -->
+			<plugin>
+				<groupId>org.sonarsource.scanner.maven</groupId>
+				<artifactId>sonar-maven-plugin</artifactId>
+				<version>${sonar-maven-plugin.version}</version>
 			</plugin>
 			<plugin>
 				<groupId>org.jacoco</groupId>

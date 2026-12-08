@@ -1,0 +1,31 @@
+# Pruebas de carga con k6 contra los microservicios levantados con el docker-compose.yml de la raíz.
+#
+#   docker compose -f k6/docker-compose.yml run --rm --service-ports k6                  (perfil load)
+#   docker compose -f k6/docker-compose.yml run --rm --service-ports -e PROFILE=stress k6
+#
+# Mientras corre: panel en vivo en http://localhost:5665. Al terminar: informe en k6/results/report.html.
+# --service-ports hace falta para publicar el puerto del panel (docker compose run no lo hace por defecto).
+
+name: pase-k6
+
+services:
+  k6:
+    image: grafana/k6:${K6_VERSION:-1.3.0}
+    command: ["run", "/scripts/test.js"]
+    environment:
+      PROFILE: ${PROFILE:-load}
+      # Los servicios publican sus puertos en el host; desde el contenedor se alcanzan por host.docker.internal.
+      AUTH_URL: ${AUTH_URL:-http://host.docker.internal:8101}
+      DRIVER_URL: ${DRIVER_URL:-http://host.docker.internal:8102}
+      ORDER_URL: ${ORDER_URL:-http://host.docker.internal:8103}
+      K6_WEB_DASHBOARD: "true"
+      K6_WEB_DASHBOARD_EXPORT: /scripts/results/report.html
+    extra_hosts:
+      # En Linux host.docker.internal no existe por defecto; en Docker Desktop esta línea no cambia nada.
+      - "host.docker.internal:host-gateway"
+    # La imagen corre como usuario sin privilegios; root para poder escribir el informe en la carpeta montada.
+    user: root
+    volumes:
+      - ./:/scripts
+    ports:
+      - "127.0.0.1:5665:5665"

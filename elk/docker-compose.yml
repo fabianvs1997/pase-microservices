@@ -1,0 +1,71 @@
+# Logs centralizados en local: Elasticsearch + Kibana + Vector.
+#
+#   docker compose -f elk/docker-compose.yml up -d
+#   → http://localhost:5601  (Kibana → Discover → data view «Microservicios»)
+#
+# Vector lee la salida de los contenedores del docker-compose.yml de la raíz (no hay que tocar los servicios)
+# y la envía a Elasticsearch. Se puede levantar antes o después que los microservicios.
+# Solo para uso local: la seguridad de Elasticsearch está desactivada y los puertos solo escuchan en 127.0.0.1.
+
+name: pase-elk
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELK_VERSION:-9.1.0}
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      # Elasticsearch reserva por defecto la mitad de la RAM de Docker; 1 GB sobra para unos días de logs.
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ELK_VERSION:-9.1.0}
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "127.0.0.1:5601:5601"
+
+  vector:
+    image: timberio/vector:0.41.1-alpine
+    command: ["--config", "/etc/vector/vector.yaml"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      # Proyecto de compose cuyos contenedores se recogen (por defecto, el nombre de la carpeta del repositorio).
+      WATCH_PROJECT: ${WATCH_PROJECT:-pase-microservices}
+    volumes:
+      - ./vector.yaml:/etc/vector/vector.yaml:ro
+      # Lee los logs por la API de Docker: funciona con cualquier driver de logs.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+
+  # Crea la data view de Kibana una sola vez, para no tener que configurarla a mano.
+  kibana-setup:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      - kibana
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until curl -fs http://kibana:5601/api/status | grep -q '"level":"available"'; do echo "esperando a Kibana..."; sleep 5; done
+        curl -fs -X POST http://kibana:5601/api/data_views/data_view \
+          -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
+          -d '{"override":true,"data_view":{"id":"pase-logs","name":"Microservicios","title":"pase-logs-*","timeFieldName":"@timestamp"}}' \
+          > /dev/null && echo "data view «Microservicios» lista"
+
+volumes:
+  elasticsearch-data:

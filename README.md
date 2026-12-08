@@ -109,6 +109,68 @@ docker compose down -v    # borra también los volúmenes (bases y archivos subi
 
 ---
 
+## Logs centralizados (Kibana)
+
+`elk/` levanta Elasticsearch, Kibana y Vector. Vector lee, por la API de Docker, la salida de todos los
+contenedores del entorno (servicios, bases y, si existe, la interfaz web) y la guarda en Elasticsearch: no hay que
+cambiar nada en los servicios ni reiniciarlos. Recoge lo que se escribe desde que Vector arranca, no el historial
+anterior.
+
+```powershell
+docker compose -f elk/docker-compose.yml up -d    # la primera vez descarga ~1,5 GB y tarda 1-2 min en arrancar
+```
+
+Abre http://localhost:5601 → *Discover* → data view **Microservicios**. Campos útiles para filtrar:
+
+| Campo           | Ejemplo                                    |
+|-----------------|--------------------------------------------|
+| `service.name`  | `order-service`, `orders-db`, `frontend`   |
+| `app.level`     | `ERROR`, `WARN`, `INFO`                    |
+| `app.traceId`   | el `X-Request-Id` de una petición: sigue su recorrido por todos los servicios |
+| `app.logger_name` | `http.access` (una línea por petición HTTP) |
+
+Por ejemplo, `app.level : "ERROR"` o `app.traceId : "<id>"` en la barra de búsqueda.
+
+Los servicios escriben JSON (`LOG_FORMAT=JSON`, el valor por defecto del `docker-compose.yml`); con
+`LOG_FORMAT=PLAIN` los eventos llegan igual, pero solo como texto en `message`. Si el repositorio está en una
+carpeta con otro nombre, indica el proyecto de compose con `WATCH_PROJECT=<carpeta>`.
+
+```powershell
+docker compose -f elk/docker-compose.yml down       # conserva los eventos
+docker compose -f elk/docker-compose.yml down -v    # los borra
+```
+
+---
+
+## Pruebas de carga (k6)
+
+`k6/test.js` simula usuarios despachando órdenes de punta a punta: consultan conductores y órdenes, crean una
+orden, le asignan un conductor y la llevan a `IN_TRANSIT` y `DELIVERED` (1 de cada 10 se cancela). Así la carga
+pasa también por la llamada de order-service a driver-service. Con el entorno levantado:
+
+```powershell
+docker compose -f k6/docker-compose.yml run --rm --service-ports k6                    # perfil load
+docker compose -f k6/docker-compose.yml run --rm --service-ports -e PROFILE=stress k6
+```
+
+| Perfil   | Usuarios virtuales                   | Duración | Umbrales                          |
+|----------|--------------------------------------|----------|-----------------------------------|
+| `smoke`  | 2                                    | 30 s     | p95 < 500 ms, errores < 1 %       |
+| `load`   | 20 sostenidos                        | 3 min    | p95 < 500 ms, errores < 1 %       |
+| `stress` | 50 → 100 → 150 → 200, por escalones | 5 min    | p95 < 2 s, errores < 5 %          |
+| `spike`  | de 5 a 200 en 10 s                   | ~2 min   | p95 < 2 s, errores < 5 %          |
+
+Si no se cumple un umbral, k6 termina con código distinto de 0. Mientras corre, el panel en vivo está en
+http://localhost:5665; al terminar, el informe queda en `k6/results/report.html` (no se versiona).
+
+Cada iteración envía su propio `X-Request-Id` (`k6-<uuid>`): si se levantan los logs centralizados, en Kibana
+`app.traceId.keyword : k6-*` muestra lo que hizo cada usuario virtual, y `app.level : "ERROR"` los fallos bajo carga.
+
+Todo corre en la misma máquina (servicios, bases y k6), así que los números sirven para comparar antes y después
+de un cambio y para encontrar cuellos de botella, no como capacidad de producción.
+
+---
+
 ## Documentación de la API (Swagger)
 
 | Servicio | Swagger UI |
@@ -119,6 +181,21 @@ docker compose down -v    # borra también los volúmenes (bases y archivos subi
 | attachment-service | <http://localhost:8104/swagger-ui.html> |
 
 Para probar desde Swagger, obtén un token en auth-service y pégalo en el botón **Authorize** de cada servicio.
+
+---
+
+## Interfaz web
+
+[frontend](frontend) es una interfaz en React + TypeScript servida por nginx en <http://localhost:8080>. Se levanta con el
+resto (`docker compose up -d --build`) o, si el backend ya está arriba, sola con `docker compose up -d --build frontend`.
+
+- **Panel** con el estado de los 4 servicios, órdenes por estado y últimas órdenes.
+- **Órdenes**: alta, filtros, asignación de conductor, cambio de estado y adjuntos con vista previa.
+- **Conductores**: alta, renombrar, desactivar y reactivar.
+- **Pruebas**: 8 escenarios de punta a punta (76 pasos) que se ejecutan con un clic y generan un informe en Markdown.
+
+nginx hace de proxy hacia los servicios, así que el backend no necesita CORS. Detalles en
+[frontend/README.md](frontend/README.md).
 
 ---
 
@@ -232,6 +309,44 @@ cd order-service; .\mvnw.cmd test
 
 Las pruebas de integración necesitan Docker en ejecución.
 
+### Colección de Postman
+
+`postman/` contiene una colección con todos los endpoints y sus casos de error (110 peticiones con tests):
+salud y OpenAPI, registro/login/JWT, conductores, órdenes con su máquina de estados, y adjuntos
+(tipos permitidos, firma real del archivo, límite de 5 MB, nombres con `../`, descarga desde otra orden...).
+
+1. Importa `postman/pase-microservices.postman_collection.json` y `postman/local.postman_environment.json`.
+2. En *Settings → General → Working directory* elige la carpeta `postman/` (las subidas de PNG y JPEG usan
+   `postman/files/`).
+3. Selecciona el entorno *PASE local* y ejecuta la colección completa con el *Runner*, en orden: cada carpeta usa
+   el token y los ids que guarda la anterior. Cada ejecución crea sus propios datos, así que se puede repetir.
+
+Desde la terminal, con Newman:
+
+```powershell
+npx newman run postman/pase-microservices.postman_collection.json -e postman/local.postman_environment.json --working-dir postman
+```
+
+La carpeta *05 · Resiliencia* (respuestas 503 con un servicio caído) se omite salvo que pongas
+`runResilience=true` en el entorno y pares antes el servicio que indica cada petición.
+
+### Análisis con SonarQube
+
+Cada servicio se analiza como un proyecto propio (`pase-auth-service`, `pase-driver-service`, ...), con la
+cobertura del informe de JaCoCo.
+
+1. Levanta SonarQube (la primera vez tarda ~1 min): `docker compose -f sonarqube/docker-compose.yml up -d`
+2. Entra en http://localhost:9000 (`admin` / `admin`, te pedirá cambiarla) y crea un token en
+   *My Account → Security → Generate Token* (tipo *Global Analysis Token*).
+3. Lanza el análisis de los 4 servicios:
+
+```powershell
+$env:SONAR_TOKEN = "sqa_..."; .\sonar-scan.ps1
+```
+
+Para un solo servicio: `cd order-service; .\mvnw.cmd verify sonar:sonar` (con `SONAR_TOKEN` definido).
+Contra otro servidor (p. ej. SonarCloud o uno corporativo) usa `-HostUrl` o `-Dsonar.host.url=...`.
+
 ---
 
 ## Estructura del repositorio
@@ -242,9 +357,15 @@ Las pruebas de integración necesitan Docker en ejecución.
 ├── driver-service/        # conductores
 ├── order-service/         # órdenes, estados y asignación
 ├── attachment-service/    # PDF e imágenes de la asignación
-├── docker-compose.yml     # entorno completo: 4 bases + 4 servicios
+├── frontend/              # interfaz web (React + nginx) y pruebas de punta a punta
+├── docker-compose.yml     # entorno completo: 4 bases + 4 servicios + interfaz
 ├── .env.example           # plantilla de variables (copiar a .env)
-└── test-microservices.ps1 # prueba de humo end-to-end
+├── test-microservices.ps1 # prueba de humo end-to-end
+├── sonar-scan.ps1         # análisis SonarQube de los 4 servicios
+├── postman/               # colección y entorno de Postman
+├── sonarqube/             # servidor SonarQube local (docker compose)
+├── elk/                   # logs centralizados: Elasticsearch + Kibana + Vector
+└── k6/                    # pruebas de carga (k6)
 ```
 
 Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,
