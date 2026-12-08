@@ -117,7 +117,8 @@ export default function ({ token, driverIds }) {
     const path = Math.random() < 0.1 ? ['CANCELLED'] : ['IN_TRANSIT', 'DELIVERED'];
     for (const status of path) {
       const r = http.patch(`${ORDER}/api/v1/orders/${id}/status`, JSON.stringify({ status }), params('PATCH /orders/{id}/status'));
-      check(r, { [`cambiar a ${status} → 200`]: (res) => res.status === 200 });
+      // Si un paso falla, el siguiente daría un 409 INVALID_STATUS_TRANSITION que no es un fallo real.
+      if (!check(r, { [`cambiar a ${status} → 200`]: (res) => res.status === 200 })) return;
     }
 
     const detail = http.get(`${ORDER}/api/v1/orders/${id}`, params('GET /orders/{id}'));
