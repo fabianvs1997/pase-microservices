@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.pase</groupId>
 	<artifactId>order-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>order-service</name>
 	<description>Órdenes de transporte: creación, consulta, máquina de estados y asignación de conductor</description>
 
