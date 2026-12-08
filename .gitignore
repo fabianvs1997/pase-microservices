@@ -10,3 +10,6 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Caché local del escáner de SonarQube.
+**/.sonar/
