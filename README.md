@@ -109,6 +109,68 @@ docker compose down -v    # borra también los volúmenes (bases y archivos subi
 
 ---
 
+## Logs centralizados (Kibana)
+
+`elk/` levanta Elasticsearch, Kibana y Vector. Vector lee, por la API de Docker, la salida de todos los
+contenedores del entorno (servicios, bases y, si existe, la interfaz web) y la guarda en Elasticsearch: no hay que
+cambiar nada en los servicios ni reiniciarlos. Recoge lo que se escribe desde que Vector arranca, no el historial
+anterior.
+
+```powershell
+docker compose -f elk/docker-compose.yml up -d    # la primera vez descarga ~1,5 GB y tarda 1-2 min en arrancar
+```
+
+Abre http://localhost:5601 → *Discover* → data view **Microservicios**. Campos útiles para filtrar:
+
+| Campo           | Ejemplo                                    |
+|-----------------|--------------------------------------------|
+| `service.name`  | `order-service`, `orders-db`, `frontend`   |
+| `app.level`     | `ERROR`, `WARN`, `INFO`                    |
+| `app.traceId`   | el `X-Request-Id` de una petición: sigue su recorrido por todos los servicios |
+| `app.logger_name` | `http.access` (una línea por petición HTTP) |
+
+Por ejemplo, `app.level : "ERROR"` o `app.traceId : "<id>"` en la barra de búsqueda.
+
+Los servicios escriben JSON (`LOG_FORMAT=JSON`, el valor por defecto del `docker-compose.yml`); con
+`LOG_FORMAT=PLAIN` los eventos llegan igual, pero solo como texto en `message`. Si el repositorio está en una
+carpeta con otro nombre, indica el proyecto de compose con `WATCH_PROJECT=<carpeta>`.
+
+```powershell
+docker compose -f elk/docker-compose.yml down       # conserva los eventos
+docker compose -f elk/docker-compose.yml down -v    # los borra
+```
+
+---
+
+## Pruebas de carga (k6)
+
+`k6/test.js` simula usuarios despachando órdenes de punta a punta: consultan conductores y órdenes, crean una
+orden, le asignan un conductor y la llevan a `IN_TRANSIT` y `DELIVERED` (1 de cada 10 se cancela). Así la carga
+pasa también por la llamada de order-service a driver-service. Con el entorno levantado:
+
+```powershell
+docker compose -f k6/docker-compose.yml run --rm --service-ports k6                    # perfil load
+docker compose -f k6/docker-compose.yml run --rm --service-ports -e PROFILE=stress k6
+```
+
+| Perfil   | Usuarios virtuales                   | Duración | Umbrales                          |
+|----------|--------------------------------------|----------|-----------------------------------|
+| `smoke`  | 2                                    | 30 s     | p95 < 500 ms, errores < 1 %       |
+| `load`   | 20 sostenidos                        | 3 min    | p95 < 500 ms, errores < 1 %       |
+| `stress` | 50 → 100 → 150 → 200, por escalones | 5 min    | p95 < 2 s, errores < 5 %          |
+| `spike`  | de 5 a 200 en 10 s                   | ~2 min   | p95 < 2 s, errores < 5 %          |
+
+Si no se cumple un umbral, k6 termina con código distinto de 0. Mientras corre, el panel en vivo está en
+http://localhost:5665; al terminar, el informe queda en `k6/results/report.html` (no se versiona).
+
+Cada iteración envía su propio `X-Request-Id` (`k6-<uuid>`): si se levantan los logs centralizados, en Kibana
+`app.traceId.keyword : k6-*` muestra lo que hizo cada usuario virtual, y `app.level : "ERROR"` los fallos bajo carga.
+
+Todo corre en la misma máquina (servicios, bases y k6), así que los números sirven para comparar antes y después
+de un cambio y para encontrar cuellos de botella, no como capacidad de producción.
+
+---
+
 ## Documentación de la API (Swagger)
 
 | Servicio | Swagger UI |
@@ -301,7 +363,9 @@ Contra otro servidor (p. ej. SonarCloud o uno corporativo) usa `-HostUrl` o `-Ds
 ├── test-microservices.ps1 # prueba de humo end-to-end
 ├── sonar-scan.ps1         # análisis SonarQube de los 4 servicios
 ├── postman/               # colección y entorno de Postman
-└── sonarqube/             # servidor SonarQube local (docker compose)
+├── sonarqube/             # servidor SonarQube local (docker compose)
+├── elk/                   # logs centralizados: Elasticsearch + Kibana + Vector
+└── k6/                    # pruebas de carga (k6)
 ```
 
 Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,

@@ -104,6 +104,7 @@ services:
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      LOG_FORMAT: ${LOG_FORMAT:-JSON}
     ports:
       - "8102:8102"
     # Healthcheck: el HEALTHCHECK del Dockerfile (wget /actuator/health/liveness).
@@ -122,6 +123,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       DRIVER_SERVICE_URL: http://driver-service:8102
+      LOG_FORMAT: ${LOG_FORMAT:-JSON}
     ports:
       - "8103:8103"
 
