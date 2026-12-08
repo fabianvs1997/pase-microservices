@@ -109,6 +109,39 @@ docker compose down -v    # borra también los volúmenes (bases y archivos subi
 
 ---
 
+## Logs centralizados (Kibana)
+
+`elk/` levanta Elasticsearch, Kibana y Vector. Vector lee, por la API de Docker, la salida de todos los
+contenedores del entorno (servicios, bases y, si existe, la interfaz web) y la guarda en Elasticsearch: no hay que
+cambiar nada en los servicios ni reiniciarlos. Recoge lo que se escribe desde que Vector arranca, no el historial
+anterior.
+
+```powershell
+docker compose -f elk/docker-compose.yml up -d    # la primera vez descarga ~1,5 GB y tarda 1-2 min en arrancar
+```
+
+Abre http://localhost:5601 → *Discover* → data view **Microservicios**. Campos útiles para filtrar:
+
+| Campo           | Ejemplo                                    |
+|-----------------|--------------------------------------------|
+| `service.name`  | `order-service`, `orders-db`, `frontend`   |
+| `app.level`     | `ERROR`, `WARN`, `INFO`                    |
+| `app.traceId`   | el `X-Request-Id` de una petición: sigue su recorrido por todos los servicios |
+| `app.logger_name` | `http.access` (una línea por petición HTTP) |
+
+Por ejemplo, `app.level : "ERROR"` o `app.traceId : "<id>"` en la barra de búsqueda.
+
+Los servicios escriben JSON (`LOG_FORMAT=JSON`, el valor por defecto del `docker-compose.yml`); con
+`LOG_FORMAT=PLAIN` los eventos llegan igual, pero solo como texto en `message`. Si el repositorio está en una
+carpeta con otro nombre, indica el proyecto de compose con `WATCH_PROJECT=<carpeta>`.
+
+```powershell
+docker compose -f elk/docker-compose.yml down       # conserva los eventos
+docker compose -f elk/docker-compose.yml down -v    # los borra
+```
+
+---
+
 ## Documentación de la API (Swagger)
 
 | Servicio | Swagger UI |
@@ -285,7 +318,8 @@ Contra otro servidor (p. ej. SonarCloud o uno corporativo) usa `-HostUrl` o `-Ds
 ├── test-microservices.ps1 # prueba de humo end-to-end
 ├── sonar-scan.ps1         # análisis SonarQube de los 4 servicios
 ├── postman/               # colección y entorno de Postman
-└── sonarqube/             # servidor SonarQube local (docker compose)
+├── sonarqube/             # servidor SonarQube local (docker compose)
+└── elk/                   # logs centralizados: Elasticsearch + Kibana + Vector
 ```
 
 Cada servicio sigue la misma estructura por capas: `controller` → `service` → `repository`, más `dto`, `entity`,

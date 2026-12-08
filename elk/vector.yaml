@@ -1,0 +1,40 @@
+# Recoge la salida de los contenedores del proyecto WATCH_PROJECT y la envía a Elasticsearch.
+#
+# Se usa la API de Docker y no los archivos de log: así funciona con cualquier driver de logs (Docker Desktop
+# usa por defecto «local», un formato binario que los recolectores basados en archivos no leen).
+
+sources:
+  containers:
+    type: docker_logs
+    include_labels:
+      - "com.docker.compose.project=${WATCH_PROJECT}"
+
+transforms:
+  events:
+    type: remap
+    inputs: ["containers"]
+    source: |
+      # Nombre del servicio de compose (auth-service, orders-db, frontend...).
+      .service.name = .label."com.docker.compose.service"
+      # Las etiquetas de compose no se guardan: sus nombres con puntos chocan entre sí al indexarlas
+      # (com.docker.compose.project es texto y a la vez prefijo de com.docker.compose.project.config_files).
+      del(.label)
+      ."@timestamp" = del(.timestamp)
+      # Los microservicios escriben un objeto JSON por línea (LOG_FORMAT=JSON): sus campos quedan en app.*
+      # (app.traceId, app.level, app.logger_name...) para filtrar en Kibana. El resto (PostgreSQL, nginx)
+      # queda como texto en message.
+      if starts_with(string(.message) ?? "", "{") {
+        parsed, err = parse_json(.message)
+        if err == null && is_object(parsed) {
+          .app = parsed
+        }
+      }
+
+sinks:
+  elasticsearch:
+    type: elasticsearch
+    inputs: ["events"]
+    endpoints: ["http://elasticsearch:9200"]
+    api_version: v8
+    bulk:
+      index: "pase-logs-%Y.%m.%d"
