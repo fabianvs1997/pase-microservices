@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.pase</groupId>
 	<artifactId>auth-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>auth-service</name>
 	<description>Registro, login y emisión de tokens JWT (HS256, claim role, 1 h)</description>
 
